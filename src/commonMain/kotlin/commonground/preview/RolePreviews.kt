@@ -16,7 +16,13 @@ private val initialRequest = FriendshipRequest(child, friend, FriendshipState.Pe
 @Composable
 private fun OrganisationExample() {
     var reviewing by remember { mutableStateOf(false) }
-    OrganisationScreen(community.copy(pending = if (reviewing) 0 else community.pending), { reviewing = true })
+    OrganisationScreen(community, { reviewing = true })
+    if (reviewing) AlertDialog(
+        onDismissRequest = { reviewing = false },
+        title = { Text("Membership requests") },
+        text = { Text("3 fictional requests are awaiting review. Membership verification and approval are not implemented in this mockup.") },
+        confirmButton = { TextButton(onClick = { reviewing = false }) { Text("Close") } },
+    )
 }
 
 @Composable
