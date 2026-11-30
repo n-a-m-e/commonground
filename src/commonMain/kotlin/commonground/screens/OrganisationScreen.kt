@@ -9,7 +9,7 @@ import commonground.components.*
 import commonground.model.CommunitySummary
 
 @Composable
-fun OrganisationScreen(community: CommunitySummary, onReviewMembership: () -> Unit) {
+fun OrganisationScreen(community: CommunitySummary, onReviewMembership: () -> Unit, membershipReview: (@Composable ColumnScope.() -> Unit)? = null) {
     RoleScreen("Organisation", community.name, "Community administration") {
         StatusLabel(community.membershipDescription)
         InfoCard("Community overview") {
@@ -26,6 +26,7 @@ fun OrganisationScreen(community: CommunitySummary, onReviewMembership: () -> Un
             if (community.pending > 0) Button(onClick = onReviewMembership, modifier = Modifier.fillMaxWidth()) { Text("Review membership requests") }
             else Text("No membership requests to review.")
         }
+        membershipReview?.invoke(this)
         InfoCard("Announcements") {
             Text("Community welcome week", style = MaterialTheme.typography.titleSmall)
             Text("A fictional example of an organisation announcement.")

@@ -7,7 +7,9 @@ data class FriendSummary(val initials: String, val name: String, val detail: Str
 
 data class FriendshipRequest(val child: FriendSummary, val friend: FriendSummary, val state: FriendshipState)
 
-data class ChildHomeState(val childName: String, val friend: FriendSummary, val friendship: FriendshipState, val sentMessage: String? = null)
+data class PreviewMessage(val sender: String, val wording: String)
+
+data class ChildHomeState(val childName: String, val friend: FriendSummary, val friendship: FriendshipState, val sentMessage: String? = null, val canDiscover: Boolean = true, val membershipNotice: String? = null, val conversation: List<PreviewMessage> = emptyList())
 
 enum class MessageChoice(val wording: String) {
     Invite("Would you like to play together?"),
