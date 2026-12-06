@@ -30,6 +30,10 @@ val generateCatalogue by tasks.registering(Exec::class) {
     )
 }
 
+// Associate the generated source directory with its producing task so that
+// consumers receive both the directory and its build dependency.
+val generatedCatalogueSources = files(generatedCatalogueDir).builtBy(generateCatalogue)
+
 kotlin {
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
@@ -38,7 +42,7 @@ kotlin {
 
     sourceSets {
         commonMain {
-            kotlin.srcDir(generatedCatalogueDir)
+            kotlin.srcDir(generatedCatalogueSources)
             dependencies {
                 implementation(libs.compose.runtime)
                 implementation(libs.compose.foundation)
@@ -51,5 +55,11 @@ kotlin {
 }
 
 tasks.withType<KotlinCompilationTask<*>>().configureEach {
+    dependsOn(generateCatalogue)
+}
+
+// Artboard's KSP analysis also consumes commonMain sources and is not a
+// KotlinCompilationTask. Explicitly order it after catalogue generation.
+tasks.matching { it.name.startsWith("ksp") && it.name.contains("Kotlin") }.configureEach {
     dependsOn(generateCatalogue)
 }
