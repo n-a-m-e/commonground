@@ -2,14 +2,8 @@ name: Nix Gradle packaging proof of concept
 
 # Experimental, read-only and separate from production Pages deployment.
 on:
+  # Explicitly run when ready to test the CommonGround Artboard Nix build.
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'flake.nix'
-      - 'flake.lock'
-      - 'nix/**'
-      - '.github/workflows/nix-bootstrap.yml'
 
 permissions:
   contents: read
