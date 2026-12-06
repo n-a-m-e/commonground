@@ -1,0 +1,9 @@
+body { line-height: 1.55; }
+div.document { width: min(96%, 1400px); }
+div.body { max-width: none; }
+table { width: 100%; }
+td, th { overflow-wrap: anywhere; vertical-align: top; }
+@media(max-width: 900px) {
+  div.document { width: auto; }
+  div.body { overflow-x: auto; }
+}
