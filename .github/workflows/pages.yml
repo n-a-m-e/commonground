@@ -4,8 +4,32 @@ name: Documentation and Artboard Pages
 # A single Pages artifact prevents the two sites from overwriting each other.
 on:
   pull_request:
+    paths:
+      - 'src/**'
+      - 'catalogue/**'
+      - 'catalogue-tools/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - '*.gradle'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'licenses/**'
+      - '.github/workflows/pages.yml'
   push:
     branches: [main]
+    paths:
+      - 'src/**'
+      - 'catalogue/**'
+      - 'catalogue-tools/**'
+      - 'gradle/**'
+      - '*.gradle.kts'
+      - '*.gradle'
+      - 'gradle.properties'
+      - 'gradlew'
+      - 'gradlew.bat'
+      - 'licenses/**'
+      - '.github/workflows/pages.yml'
   workflow_dispatch:
 
 permissions:
