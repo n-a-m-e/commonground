@@ -16,9 +16,12 @@ COM-75 governs this documentation-only foundation. YouTrack is authoritative for
 From repository root (Python 3.12):
 
 ```bash
+python catalogue-tools/check_source.py catalogue --source-json build/source-needs.json
+python catalogue-tools/validate.py build/source-needs.json
 python -m pip install -r catalogue/requirements.txt
 python -m sphinx -b html -W --keep-going catalogue build/catalogue
 python catalogue-tools/validate.py build/catalogue/needs.json
+python catalogue-tools/check_source.py catalogue --export build/catalogue/needs.json
 ```
 
 CI produces the catalogue artifact and assembles it with the unchanged Artboard export for Pages. A source commit and build date are published by CI. The existing gallery remains the project root; documentation is under /features/.
