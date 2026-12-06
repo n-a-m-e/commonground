@@ -1,7 +1,7 @@
-name: Artboard gallery
+name: Documentation and Artboard Pages
 
-# Adapted from crowded-libs/artboard .github/workflows/pages.yml (Apache-2.0).
-# Changes: standalone Gradle build, PR validation, main-branch publication.
+# Retains the existing Artboard workflow (adapted from crowded-libs/artboard, Apache-2.0).
+# A single Pages artifact prevents the two sites from overwriting each other.
 on:
   pull_request:
   push:
@@ -12,7 +12,32 @@ permissions:
   contents: read
 
 jobs:
-  build:
+  catalogue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: catalogue/requirements.txt
+      - name: Install documentation dependencies
+        run: python -m pip install -r catalogue/requirements.txt
+      - name: Build and validate catalogue
+        run: |
+          python -m pip check
+          python -m sphinx -b html -W --keep-going catalogue build/catalogue
+          python catalogue-tools/validate.py build/catalogue/needs.json
+          test -f build/catalogue/index.html
+          test -f build/catalogue/overview.html
+          printf 'Source commit: %s\nBuild time (UTC): %s\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > build/catalogue/build-info.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: catalogue-preview
+          path: build/catalogue
+          if-no-files-found: error
+  artboard:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -24,7 +49,7 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.5.0'
-      - name: Build Artboard gallery
+      - name: Build unchanged Artboard gallery
         run: gradle --no-daemon artboardDoctor artboardReport artboardExport
       - name: Check export
         run: test -f build/artboard/export/index.html
@@ -33,13 +58,39 @@ jobs:
           name: artboard-preview
           path: build/artboard/export
           if-no-files-found: error
+  assemble:
+    needs: [catalogue, artboard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: artboard-preview
+          path: site
+      - name: Check reserved catalogue path
+        run: test ! -e site/features
+      - uses: actions/download-artifact@v4
+        with:
+          name: catalogue-preview
+          path: site/features
+      - name: Verify combined layout
+        run: |
+          test -f site/index.html
+          test -f site/features/index.html
+          test -f site/features/needs.json
+          touch site/.nojekyll
+      - uses: actions/upload-artifact@v4
+        with:
+          name: combined-pages-preview
+          path: site
+          if-no-files-found: error
       - uses: actions/upload-pages-artifact@v4
         if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         with:
-          path: build/artboard/export
+          path: site
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: build
+    needs: assemble
     runs-on: ubuntu-latest
     concurrency:
       group: github-pages
@@ -51,6 +102,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy to GitHub Pages
+      - name: Deploy combined site
         id: deployment
         uses: actions/deploy-pages@v4
