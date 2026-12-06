@@ -1,0 +1,50 @@
+name: Nix Gradle packaging proof of concept
+
+# Experimental, read-only and separate from production Pages deployment.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'nix/**'
+      - '.github/workflows/nix-bootstrap.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Resolve pinned flake inputs
+        run: |
+          nix flake lock
+          git add flake.lock
+      - name: Record dependency lock candidate
+        run: |
+          nix build .#gradle-deps-update --out-link result-updater
+          # Disposable runner, no credentials; Ubuntu user namespaces may restrict bwrap.
+          USE_BWRAP=0 ./result-updater
+          python3 -c 'import json; d=json.load(open("nix/compose-catalogue/deps.json")); assert any(not k.startswith("!") for k in d)'
+          git add nix/compose-catalogue/deps.json
+      - name: Test sandboxed Compose build
+        run: |
+          nix build .#compose-catalogue --option sandbox true --print-build-logs
+          test -f result/gallery/index.html
+          test -f result/data/catalogue.json
+      - name: Preserve candidate locks for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nix-lock-candidates
+          path: |
+            flake.lock
+            nix/compose-catalogue/deps.json
+          if-no-files-found: warn
