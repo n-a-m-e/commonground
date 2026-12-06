@@ -16,13 +16,13 @@
     gradle = (pkgs.gradle-packages.mkGradle {
       version = "9.5.0";
       # https://gradle.org/release-checksums/
-      hash = "553c78f50dafcd54d65b9a444649057857469edf836431389695608536d6b746";
+      hash = "sha256:553c78f50dafcd54d65b9a444649057857469edf836431389695608536d6b746";
       defaultJava = pkgs.jdk17;
     }).wrapped;
     # Match the upstream template's checked-in wrapper and checksum.
     templateGradle = (pkgs.gradle-packages.mkGradle {
       version = "9.8.1";
-      hash = "dce76f55f8e251a3a1f130eb120f30b3d271de2b76c9b0729d316b5a1b6dc01f";
+      hash = "sha256:dce76f55f8e251a3a1f130eb120f30b3d271de2b76c9b0729d316b5a1b6dc01f";
       defaultJava = pkgs.jdk17;
     }).wrapped;
     wasmReference = pkgs.callPackage ./nix/wasm-reference/package.nix {
