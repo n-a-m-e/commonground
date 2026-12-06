@@ -12,7 +12,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_SAFETY" in goals
+:filter: ('G_SAFETY' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -21,7 +21,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_TRUST" in goals
+:filter: ('G_TRUST' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -30,7 +30,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_CONTROL" in goals
+:filter: ('G_CONTROL' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -39,7 +39,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_PRIVACY" in goals
+:filter: ('G_PRIVACY' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -48,7 +48,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_COMMS" in goals
+:filter: ('G_COMMS' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -57,7 +57,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_COMMUNITY" in goals
+:filter: ('G_COMMUNITY' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -66,7 +66,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_MARKET" in goals
+:filter: ('G_MARKET' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -75,7 +75,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_OWNERSHIP" in goals
+:filter: ('G_OWNERSHIP' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -84,7 +84,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_STORAGE" in goals
+:filter: ('G_STORAGE' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -93,7 +93,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_EFFICIENCY" in goals
+:filter: ('G_EFFICIENCY' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -102,7 +102,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_ARCH" in goals
+:filter: ('G_ARCH' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -111,7 +111,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_EXPERIENCE" in goals
+:filter: ('G_EXPERIENCE' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -120,7 +120,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_INFRA" in goals
+:filter: ('G_INFRA' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
@@ -129,7 +129,7 @@ Each feature has a single canonical record. It may appear under several goals.
 
 ```{needtable}
 :types: feature
-:filter: "G_GOV" in goals
+:filter: ('G_GOV' in goals)
 :columns: id;title;summary;beneficiary;status;delivery
 :style: datatables
 ```
