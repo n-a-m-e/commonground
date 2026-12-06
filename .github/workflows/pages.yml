@@ -47,6 +47,9 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -54,14 +57,21 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.5.0'
-      - name: Build unchanged Artboard gallery
-        run: gradle --no-daemon artboardDoctor artboardReport artboardExport
+      - name: Generate public catalogue and build Artboard
+        run: gradle --no-daemon generateCatalogue artboardDoctor artboardReport artboardExport
       - name: Check export
-        run: test -f build/artboard/export/index.html
+        run: |
+          test -f build/artboard/export/index.html
+          test -f build/generated/catalogue/catalogue.json
       - uses: actions/upload-artifact@v4
         with:
           name: artboard-preview
           path: build/artboard/export
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-catalogue-data
+          path: build/generated/catalogue/catalogue.json
           if-no-files-found: error
   assemble:
     needs: [catalogue, artboard]
@@ -78,11 +88,17 @@ jobs:
         with:
           name: catalogue-preview
           path: site/features
+      - uses: actions/download-artifact@v4
+        with:
+          name: public-catalogue-data
+          path: site/features
       - name: Verify combined layout
         run: |
           test -f site/index.html
           test -f site/features/index.html
           test -f site/features/needs.json
+          test -f site/features/catalogue.json
+          python -c 'import json,os; d=json.load(open("site/features/catalogue.json")); assert d["source_revision"] == os.environ["GITHUB_SHA"]; assert d["schema_version"] == 1'
           touch site/.nojekyll
       - uses: actions/upload-artifact@v4
         with:
