@@ -2,19 +2,24 @@
 
 Working codename for an experimental community and communication platform.
 
-Initial scope: cloud-hosted visual mockups using Compose Multiplatform and Artboard, with fictional data only. No backend, real authentication or production user data.
+## Current priority: documentation first (COM-75)
 
-Project planning and requirements are maintained in [YouTrack](https://lsi.youtrack.cloud/issues/COM).
+The current authorised development scope is the structured public catalogue, not new application or mockup functionality. See the [feature catalogue source](catalogue/index.md) and [maintenance instructions](catalogue/maintenance.md).
+
+- Intended catalogue: https://n-a-m-e.github.io/commonground/features/ (deployment must be verified).
+- Planning and decisions: [YouTrack](https://lsi.youtrack.cloud/issues/COM).
+- Public records: one canonical feature with links to multiple goals, shared components, comparisons and evidence. Initial records are seeded, not a complete audited feature inventory.
+- Application development resumes only after owner review and approval of COM-75. Backend and paid runtime require separate COM-67 approval.
 
 Project-wide licensing and final branding are pending governance decisions.
 
-## Initial design previews
+## Existing design previews
 
 This repository contains the organisation, parent and child mockups, shared Material 3 UI, fictional models and interactive Artboard previews. The screens are exploratory; standalone previews have isolated local state. The **Five connected roles** preview shares one fictional scenario across five role panels. No real permissions or messaging are implemented.
 
 See [mockup scope](docs/mockup-scope.md) and [build foundation](docs/artboard-foundation.md).
 
-GitHub Actions builds the gallery on direct commits to main and pull requests. Direct commits to main are authorised for the mockup stage; inspect the build and preview artifact after each change. Repository Settings > Pages > Source must be GitHub Actions (enabled by the owner). The intended gallery URL is https://n-a-m-e.github.io/commonground/ (initial gallery confirmed by project owner; subsequent deployments require verification).
+The existing gallery remains at https://n-a-m-e.github.io/commonground/. GitHub Actions validates catalogue and gallery, combines the static outputs and publishes one Pages artifact on main. PR builds generate preview artifacts without deployment.
 
 ## Connected scenario
 

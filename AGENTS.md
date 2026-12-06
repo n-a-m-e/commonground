@@ -1,9 +1,10 @@
 # CommonGround development instructions
 
-- YouTrack COM is the source of truth for requirements and decisions. Reference COM issue IDs in branch names, commits and pull requests.
-- The authorised scope is the initial cloud-only mockup foundation. Do not implement a backend, actual authentication, messaging, payments or real user accounts without separate approval (COM-67).
-- Keep Compose UI reusable in commonMain. Prefer state inputs and event callbacks, and keep fictional preview data separate. Add standard Compose @Preview functions for Artboard; name screen functions *ScreenPreview and group by role.
-- Use GitHub Actions to compile and export Artboard. Do not assume a local Android SDK or Xcode is available. No additional paid infrastructure or design tools without approval.
-- All preview data must be fictional. Never commit secrets, personal information, private research or real child data. Simulated permission states are not security enforcement.
-- During the cloud-only mockup stage, direct commits to main are authorised by the project owner. Use small, traceable commits with COM IDs; verify builds and fix or revert failures. Restore a review-based workflow before backend implementation or broader contributor access. Keep applicable third-party licence and attribution notices.
-- Run artboardDoctor, artboardReport and artboardExport before claiming a build is verified. Check gallery interaction and accessibility separately.
+- YouTrack COM is authoritative for requirements and decisions. Reference COM issue IDs in branch names, commits and pull requests.
+- **COM-75 documentation first.** Only documentation architecture, catalogue content, validation and publishing work is currently authorised. Pause new mockup/application functionality until the owner reviews and approves completion. COM-67 still gates backend, actual authentication, messaging, payments, real user accounts and paid infrastructure.
+- Public documentation lives in catalogue/. Keep one stable canonical record per feature and link multiple goals, shared components and requirements. Use Sphinx-Needs and MyST. Do not duplicate shared descriptions or export confidential YouTrack records. Affected catalogue changes are part of definition of done.
+- Distinguish proposed, agreed, implemented, tested and released. Seeded records and comparison references are not independently verified. No unsupported security, compliance or competitor claims. Cite evidence and record review dates.
+- Use reviewable COM-linked branches and PRs for catalogue work. Build with Sphinx and run catalogue-tools/validate.py before merging. Preserve the existing Artboard gallery and publish both through one Pages artifact. No application source changes for COM-75.
+- Keep Compose UI reusable in commonMain; fictional preview data stays separate. Existing mockups and Artboard tooling are preserved, not expanded during the documentation gate.
+- Never commit secrets, personal information, private research or real child data. Simulated permission states are not security enforcement.
+- Run artboardDoctor, artboardReport and artboardExport before claiming the gallery build is verified. Check accessibility and interaction separately. Preserve applicable third-party licence and attribution notices.
