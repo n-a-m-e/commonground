@@ -10,7 +10,7 @@
 :goals: G_ARCH, G_INFRA
 :uses: C_SQL
 :compared_with: CMP_KOTLIN
-:tracking: COM-4, COM-39
+:tracking: COM-4, COM-39, COM-28
 :reviewed_on: 2026-12-06
 :review_state: Seeded
 
@@ -20,5 +20,5 @@
 
 **Comparison.** Related reference records identify possible alternatives; precise equivalence and differences require review. 
 
-**Tracking.** [COM-4](https://lsi.youtrack.cloud/issue/COM-4), [COM-39](https://lsi.youtrack.cloud/issue/COM-39). This public summary is a seed, not a claim that the feature has shipped.
+**Tracking.** [COM-4](https://lsi.youtrack.cloud/issue/COM-4), [COM-39](https://lsi.youtrack.cloud/issue/COM-39), [COM-28](https://lsi.youtrack.cloud/issue/COM-28). This public summary is a seed, not a claim that the feature has shipped.
 ```

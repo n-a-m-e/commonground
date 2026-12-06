@@ -10,7 +10,7 @@
 :goals: G_INFRA, G_ARCH
 :uses: C_INFRA
 :compared_with: CMP_GITHUB
-:tracking: COM-61, COM-64
+:tracking: COM-61, COM-64, COM-21, COM-58, COM-59, COM-60
 :reviewed_on: 2026-12-06
 :review_state: Seeded
 
@@ -20,5 +20,5 @@
 
 **Comparison.** Related reference records identify possible alternatives; precise equivalence and differences require review. 
 
-**Tracking.** [COM-61](https://lsi.youtrack.cloud/issue/COM-61), [COM-64](https://lsi.youtrack.cloud/issue/COM-64). This public summary is a seed, not a claim that the feature has shipped.
+**Tracking.** [COM-61](https://lsi.youtrack.cloud/issue/COM-61), [COM-64](https://lsi.youtrack.cloud/issue/COM-64), [COM-21](https://lsi.youtrack.cloud/issue/COM-21), [COM-58](https://lsi.youtrack.cloud/issue/COM-58), [COM-59](https://lsi.youtrack.cloud/issue/COM-59), [COM-60](https://lsi.youtrack.cloud/issue/COM-60). This public summary is a seed, not a claim that the feature has shipped.
 ```

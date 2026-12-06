@@ -10,7 +10,7 @@
 :goals: G_SAFETY, G_CONTROL
 :uses: C_PERMISSION, C_SAFETY
 :compared_with: CMP_FAMILY, CMP_IAM
-:tracking: COM-6, COM-17
+:tracking: COM-6, COM-17, COM-23
 :reviewed_on: 2026-12-06
 :review_state: Seeded
 
@@ -20,5 +20,5 @@
 
 **Comparison.** Related reference records identify possible alternatives; precise equivalence and differences require review. 
 
-**Tracking.** [COM-6](https://lsi.youtrack.cloud/issue/COM-6), [COM-17](https://lsi.youtrack.cloud/issue/COM-17). This public summary is a seed, not a claim that the feature has shipped.
+**Tracking.** [COM-6](https://lsi.youtrack.cloud/issue/COM-6), [COM-17](https://lsi.youtrack.cloud/issue/COM-17), [COM-23](https://lsi.youtrack.cloud/issue/COM-23). This public summary is a seed, not a claim that the feature has shipped.
 ```
