@@ -1,0 +1,47 @@
+name: Official Kotlin Wasm Nix reference
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'nix/wasm-reference/**'
+      - '.github/workflows/nix-wasm-reference.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  reference:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Lock pinned upstream inputs
+        run: |
+          nix flake lock
+          git add flake.lock
+      - name: Record reference dependencies
+        run: |
+          nix build .#wasm-reference-deps-update --out-link result-reference-updater
+          USE_BWRAP=0 ./result-reference-updater
+          python3 -c 'import json; d=json.load(open("nix/wasm-reference/deps.json")); assert any(not k.startswith("!") for k in d)'
+          git add nix/wasm-reference/deps.json
+      - name: Build official web template in Nix sandbox
+        run: |
+          nix build .#wasm-reference --option sandbox true --print-build-logs
+          test -f result/index.html
+          find -L result -type f -name '*.wasm' | grep -q .
+      - name: Preserve candidate locks for review
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wasm-reference-lock-candidates
+          path: |
+            flake.lock
+            nix/wasm-reference/deps.json
+          if-no-files-found: warn
