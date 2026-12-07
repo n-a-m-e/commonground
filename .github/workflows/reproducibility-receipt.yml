@@ -70,9 +70,16 @@ jobs:
           set -euo pipefail
           chmod u+w evidence/builder-b/output
           printf 'Intentional conformance mismatch; not a real build failure.\n' > evidence/builder-b/output/intentional-mismatch.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import zipfile
+          jar=next(iter(sorted(Path("evidence/builder-b/output/archives/core").glob("*.jar"))))
+          jar.chmod(jar.stat().st_mode | 0o200)
+          with zipfile.ZipFile(jar, "a") as archive:
+              archive.writestr("intentional-archive-entry.txt", "Synthetic conformance mismatch")
+          PY
           set +e
-          nix shell --inputs-from "path:$PWD/nix/reproducibility-reference" nixpkgs#diffoscope --command \
-            python3 nix/reproducibility-reference/verify-outputs.py \
+          python3 nix/reproducibility-reference/verify-outputs.py \
             evidence/builder-a evidence/builder-b \
             --locks nix/reproducibility-reference \
             --producer-run 47919301825 --producer-commit 7eba3144c3be98b667eacfcdd3b553af664160bd \
@@ -90,9 +97,12 @@ jobs:
           assert d["diffoscope_exit_code"]==1
           assert d["difference_report_present"]
           assert not d["release_authorized"]
+          assert d["builders"]["a"]["file_count"]==30
+          assert d["builders"]["b"]["file_count"]==31
           PY
           test -s receipts/intentional-mismatch.html
           grep -F 'intentional-mismatch.txt' receipts/intentional-mismatch.html
+          grep -F 'intentional-archive-entry.txt' receipts/intentional-mismatch.html
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
