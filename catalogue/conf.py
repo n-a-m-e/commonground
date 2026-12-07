@@ -50,3 +50,31 @@ needs_build_json = True
 needs_json_remove_defaults = False
 needs_table_style = "datatables"
 needs_table_page_size = 25
+
+# Native Sphinx-Needs schema rules. Retain independent structural/parity
+# checks until equivalent negative-test coverage is verified.
+needs_schema_validation_enabled = True
+needs_fields["review_state"]["nullable"] = False
+needs_fields["review_state"]["schema"]["enum"] = ["Seeded", "Needs review", "Reviewed"]
+needs_fields["reviewed_on"]["nullable"] = False
+needs_fields["reviewed_on"]["schema"]["pattern"] = r"^\d{4}-\d{2}-\d{2}$"
+for need_type in needs_types:
+    if need_type["directive"] == "feature":
+        need_type["fields"] = {
+            "summary": {"nullable": False, "schema": {"minLength": 1}},
+            "approach": {"nullable": False, "schema": {"minLength": 1}},
+            "tracking": {"nullable": False, "schema": {"pattern": r"^COM-\d+(,\s*COM-\d+)*$"}},
+            "beneficiary": {"nullable": False, "schema": {"enum": ["User", "Operator", "Both"]}},
+            "status": {"nullable": False, "schema": {"enum": ["Proposed", "Research", "Agreed", "Superseded"]}},
+            "delivery": {"nullable": False, "schema": {"enum": ["Planned", "In progress", "Prototype", "Implemented", "Tested", "Released", "Retired"]}},
+        }
+        need_type["links"] = {key: {"schema": {"minItems": 1}} for key in ("goals", "uses", "compared_with")}
+    elif need_type["directive"] == "comparison":
+        need_type["fields"] = {"source_url": {"nullable": False, "schema": {"pattern": "^https://"}}}
+needs_schema_definitions = {"schemas": [
+    {
+        "id": "delivered-features-reviewed",
+        "select": {"properties": {"type": {"const": "feature"}, "delivery": {"enum": ["Tested", "Released"]}}},
+        "validate": {"local": {"properties": {"review_state": {"const": "Reviewed"}}, "required": ["review_state"]}},
+    },
+]}

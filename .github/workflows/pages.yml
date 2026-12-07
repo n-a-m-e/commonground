@@ -92,6 +92,8 @@ jobs:
         run: bash nix/ci-timed-build.sh reference .#wasm-reference result-reference
       - name: Build documentation in Nix sandbox
         run: bash nix/ci-timed-build.sh documentation .#documentation result-docs
+      - name: Check review dates outside cached derivations
+        run: nix run .#review-dates --no-update-lock-file
       - name: Build complete site in Nix sandbox
         run: bash nix/ci-timed-build.sh site .#site result-site
       - name: Measure same-runner warm build

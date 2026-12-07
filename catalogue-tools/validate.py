@@ -13,7 +13,6 @@ decision = {"Proposed", "Research", "Agreed", "Superseded"}
 delivery = {"Planned", "In progress", "Prototype", "Implemented", "Tested", "Released", "Retired"}
 prefixes = {"feature":"F_", "goal":"G_", "component":"C_", "comparison":"CMP_", "requirement":"R_", "decision":"D_", "testcase":"T_"}
 targets = {"goals":{"goal"}, "uses":{"component"}, "depends_on":{"feature","component"}, "compared_with":{"comparison"}, "requires":{"requirement"}, "belongs_to":{"feature"}, "affects":{"feature","component","requirement"}, "verifies":{"requirement"}, "supersedes":{"feature","decision"}}
-today = dt.date.today()
 feature_count = 0
 for ident, rec in records.items():
     typ = rec.get("type")
@@ -22,11 +21,7 @@ for ident, rec in records.items():
     if not rec.get("title"):
         errors.append(f"{ident}: missing title")
     try:
-        reviewed = dt.date.fromisoformat(rec.get("reviewed_on") or "")
-        if reviewed > today:
-            errors.append(f"{ident}: future review date")
-        if (today - reviewed).days > 180:
-            print(f"REVIEW DUE: {ident}")
+        dt.date.fromisoformat(rec.get("reviewed_on") or "")
     except ValueError:
         errors.append(f"{ident}: invalid review date")
     if rec.get("review_state") not in {"Seeded", "Needs review", "Reviewed"}:

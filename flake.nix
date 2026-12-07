@@ -88,16 +88,13 @@
       source = catalogueSource;
       sphinxNeedsSource = sphinx-needs-src.outPath;
     };
-    # Publish independently generated JSON, with identical canonical records.
+    # Sphinx is the canonical parser; publish only the public field allowlist.
     catalogueJson = pkgs.runCommand "commonground-catalogue-json" {
       nativeBuildInputs = [ pkgs.python312 ];
       GITHUB_SHA = catalogueRevision;
     } ''
       mkdir -p "$out"
-      cd ${catalogueSource}
-      python catalogue-tools/check_source.py catalogue --source-json "$TMPDIR/source.json"
-      python catalogue-tools/validate.py "$TMPDIR/source.json"
-      python ${./catalogue-tools/generate_compose.py} "$TMPDIR/source.json" "$out/catalogue.json"
+      python ${./catalogue-tools/generate_compose.py} ${documentation}/needs.json "$out/catalogue.json"
     '';
     lockCheck = pkgs.runCommand "commonground-lock-check" {
       nativeBuildInputs = [ pkgs.python312 nodejs ];
@@ -136,6 +133,13 @@
         python ${./catalogue-tools/smoke_browser.py} "$@"
       '';
     };
+    reviewDates = pkgs.writeShellApplication {
+      name = "commonground-review-dates";
+      runtimeInputs = [ pkgs.python312 ];
+      text = ''
+        python ${./catalogue-tools/review_dates.py} "${documentation}/needs.json" "$@"
+      '';
+    };
     updateShell = pkgs.mkShell {
       packages = [ gradle jdk pkgs.python312 nodejs yarn binaryen pkgs.git pkgs.cacert ];
       WASM_TEMPLATE_SRC = wasm-template.outPath;
@@ -148,6 +152,7 @@
       catalogue-json = catalogueJson;
       web = composeCatalogue;
       browser-smoke = browserSmoke;
+      review-dates = reviewDates;
       inherit (pkgs) prefetch-npm-deps;
       compose-catalogue = composeCatalogue;
       wasm-reference = wasmReference;
@@ -171,6 +176,10 @@
       dependency-locks = lockCheck;
       wasm-reference = wasmReference;
       site = site;
+    };
+    apps.${system}.review-dates = {
+      type = "app";
+      program = "${reviewDates}/bin/commonground-review-dates";
     };
     apps.${system}.browser-smoke = {
       type = "app";
