@@ -27,12 +27,17 @@ jobs:
         run: |
           nix flake lock
           git add flake.lock
-      - name: Resolve Yarn locks and immutable cache hashes
+      - name: Generate and verify native Yarn mirror
         run: |
-          if ! test -s nix/wasm-reference/locks/workspace.hash || ! test -s nix/wasm-reference/locks/tooling.hash; then
-            nix develop .#wasm-reference-bootstrap --command bash nix/wasm-reference/bootstrap-locks.sh
+          nix develop .#wasm-reference-bootstrap --command bash nix/wasm-reference/bootstrap-locks.sh
+          locks=nix/wasm-reference/locks
+          hash="$(nix hash path --base32 "$locks/native-mirror")"
+          if test -s "$locks/native-mirror.hash"; then
+            test "$hash" = "$(cat "$locks/native-mirror.hash")"
           fi
-          git add nix/wasm-reference/locks/
+          printf '%s\n' "$hash" > "$locks/native-mirror.hash"
+          git add -f "$locks/"
+          echo "Candidate native mirror NAR hash: $hash"
       - name: Record reference dependencies with Yarn offline
         run: |
           nix build .#wasm-reference-deps-update --out-link result-reference-updater

@@ -27,6 +27,8 @@
     }).wrapped;
     wasmReference = pkgs.callPackage ./nix/wasm-reference/package.nix {
       gradle = templateGradle;
+      nodejs = pkgs.nodejs_24;
+      yarn = pkgs.yarn.override { nodejs = pkgs.nodejs_24; };
       src = wasm-template.outPath;
     };
     composeCatalogue = pkgs.callPackage ./nix/compose-catalogue/package.nix {
@@ -43,7 +45,7 @@
     };
     devShells.${system} = {
       wasm-reference-bootstrap = pkgs.mkShell {
-        packages = [ templateGradle pkgs.jdk17 pkgs.python312 pkgs.prefetch-yarn-deps pkgs.git pkgs.cacert ];
+        packages = [ templateGradle pkgs.jdk17 pkgs.python312 pkgs.nodejs_24 (pkgs.yarn.override { nodejs = pkgs.nodejs_24; }) pkgs.git pkgs.cacert ];
         WASM_TEMPLATE_SRC = wasm-template.outPath;
       };
       default = pkgs.mkShell {

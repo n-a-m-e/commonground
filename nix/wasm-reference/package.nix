@@ -1,27 +1,23 @@
-# Pkl Gradle packaging + AndroidX offline Yarn tasks + Logseq separate caches.
-{ stdenvNoCC, gradle, jdk17, python312, src, lib, fetchYarnDeps,
-  runCommand, nodejs, prefetch-yarn-deps }:
+# Pkl Gradle packaging + AndroidX offline tasks + Logseq separate ecosystems
+# + Hermeto native Yarn mirror. Candidate mirror is a hash-pinned CI input.
+{ stdenvNoCC, gradle, jdk17, python312, src, lib, nodejs, yarn }:
 let
   locks = ./locks;
-  readHash = kind: lib.removeSuffix "\n" (builtins.readFile (locks + "/${kind}.hash"));
-  cache = kind: fetchYarnDeps {
-    name = "wasm-reference-${kind}-yarn";
-    yarnLock = locks + "/${kind}.yarn.lock";
-    sha256 = readHash kind;
-  };
   ready = builtins.pathExists (locks + "/workspace.yarn.lock")
     && builtins.pathExists (locks + "/tooling.yarn.lock")
-    && builtins.pathExists (locks + "/workspace.hash")
-    && builtins.pathExists (locks + "/tooling.hash");
-  mirror = runCommand "wasm-reference-yarn-offline-mirror" { nativeBuildInputs = [ nodejs ]; } ''
-    node ${./mirror.js} ${prefetch-yarn-deps}/libexec "$out" ${cache "workspace"} ${cache "tooling"}
-  '';
+    && builtins.pathExists (locks + "/native-mirror.hash")
+    && builtins.pathExists (locks + "/native-mirror");
+  mirror = builtins.path {
+    path = locks + "/native-mirror";
+    name = "wasm-reference-native-yarn-mirror";
+    sha256 = lib.removeSuffix "\n" (builtins.readFile (locks + "/native-mirror.hash"));
+  };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "commonground-wasm-reference";
   version = "2026-12-04";
   inherit src;
-  nativeBuildInputs = [ gradle jdk17 python312 ];
+  nativeBuildInputs = [ gradle jdk17 python312 nodejs yarn ];
 
   postPatch = ''
     python3 ${./web-only.py}
@@ -40,6 +36,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   gradleBuildTask = ":webApp:wasmJsBrowserDistribution";
   gradleUpdateTask = finalAttrs.gradleBuildTask;
   gradleFlags = [
+    "--stacktrace"
     "--no-configuration-cache"
     "--no-build-cache"
     "-Porg.gradle.java.installations.auto-download=false"
@@ -47,6 +44,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   ];
 
   preBuild = (builtins.readFile ../wasm-proxy.sh) + (if ready then ''
+    export CG_NODE="${nodejs}/bin/node"
+    export CG_YARN="${yarn}/bin/yarn"
+    "$CG_NODE" --version
+    "$CG_YARN" --version
     export CG_OFFLINE_MIRROR="${mirror}"
     export CG_TOOLING_LOCK="${locks + "/tooling.yarn.lock"}"
     export YARN_YARN_OFFLINE_MIRROR="$CG_OFFLINE_MIRROR"
@@ -54,7 +55,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     export YARN_CACHE_FOLDER="$(mktemp -d)"
     echo "Using hash-verified offline Yarn mirror: $CG_OFFLINE_MIRROR"
   '' else ''
-    echo "Missing candidate Yarn locks/hashes; run bootstrap-locks.sh first" >&2
+    echo "Missing native mirror and candidate locks; run reference bootstrap first" >&2
     exit 1
   '') + ''
     if [ "''${IN_GRADLE_UPDATE_DEPS:-0}" != 1 ]; then
