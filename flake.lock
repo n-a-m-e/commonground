@@ -1,0 +1,63 @@
+{
+  "nodes": {
+    "nixpkgs": {
+      "locked": {
+        "lastModified": 1796597132,
+        "narHash": "sha256-OpLVlkJV/8YnjmtCma/727gBIw5EmNN7u3D4qMzB45c=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "300bae71132bafa9129482de1f63f66e7dd22543",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "300bae71132bafa9129482de1f63f66e7dd22543",
+        "type": "github"
+      }
+    },
+    "root": {
+      "inputs": {
+        "nixpkgs": "nixpkgs",
+        "sphinx-needs-src": "sphinx-needs-src",
+        "wasm-template": "wasm-template"
+      }
+    },
+    "sphinx-needs-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796595777,
+        "narHash": "sha256-pihyNaZejKScSNUmFXjjJichT+Vv+dOo2XhvQEwl/+c=",
+        "owner": "useblocks",
+        "repo": "sphinx-needs",
+        "rev": "997455ebddbf07674c74b04c8e29fb6b400f1efc",
+        "type": "github"
+      },
+      "original": {
+        "owner": "useblocks",
+        "repo": "sphinx-needs",
+        "rev": "997455ebddbf07674c74b04c8e29fb6b400f1efc",
+        "type": "github"
+      }
+    },
+    "wasm-template": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1796379556,
+        "narHash": "sha256-k/a196A9WFbTO9gfDom1oxTQH6P1HsidgP9mOqoIg6c=",
+        "owner": "Kotlin",
+        "repo": "kotlin-wasm-compose-template",
+        "rev": "15114d6b913b0d7f27a34959691eee00951ad7a0",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Kotlin",
+        "repo": "kotlin-wasm-compose-template",
+        "rev": "15114d6b913b0d7f27a34959691eee00951ad7a0",
+        "type": "github"
+      }
+    }
+  },
+  "root": "root",
+  "version": 7
+}
