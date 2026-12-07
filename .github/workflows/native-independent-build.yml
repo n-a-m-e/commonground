@@ -52,8 +52,24 @@ jobs:
           test -s flake.lock
           test -s deps.json
           sha256sum flake.lock deps.json > "$RUNNER_TEMP/evidence/inputs.txt"
-          nix build "$ref" --no-link --no-update-lock-file --option sandbox true --print-build-logs
-          nix build "$ref" --no-link --no-update-lock-file --option sandbox true --rebuild --keep-failed --print-build-logs
+          # Limit concurrent fixed-output downloads to reduce Maven rate limiting.
+          # Only retry an initial build with explicit HTTP 429 download evidence.
+          # A compiler/test failure or hash mismatch is never an accepted retry.
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/native-initial-build-$attempt.log"
+            if nix build "$ref" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --print-build-logs 2>&1 | tee "$log"; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]] || \
+               ! grep -Eq 'curl: \(22\) The requested URL returned error: 429' "$log" || \
+               ! grep -Eq 'error: cannot download .* from any mirror' "$log" || \
+               grep -Eqi 'hash mismatch|BUILD FAILED' "$log"; then
+              exit 1
+            fi
+            echo "Dependency download rate-limited; retrying after $((45 * attempt)) seconds."
+            sleep "$((45 * attempt))"
+          done
+          nix build "$ref" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --rebuild --keep-failed --print-build-logs
           out=$(nix build "$ref" --no-link --no-update-lock-file --print-out-paths)
           test -d "$out"
           nix hash path --type sha256 "$out" > "$RUNNER_TEMP/evidence/nar-hash.txt"
