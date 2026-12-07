@@ -47,18 +47,29 @@ let
     sphinxDataViewer minijinja ubProject ubNeedsExchange
   ];
   pythonEnv = python.withPackages (p: [ p.sphinx p.myst-parser sphinxNeeds ]);
-in pkgs.runCommand "commonground-documentation" {
+in {
+  schemaCheck = pkgs.runCommand "commonground-schema-check" {
+    nativeBuildInputs = [ pythonEnv ];
+    SOURCE_DATE_EPOCH = "1";
+  } ''
+    export HOME="$TMPDIR"
+    mkdir -p "$TMPDIR/schema"
+    cp ${../catalogue/ubproject.toml} "$TMPDIR/schema/ubproject.toml"
+    cp ${../catalogue/schemas.json} "$TMPDIR/schema/schemas.json"
+    python ${../catalogue-tools/test_schema.py} "$TMPDIR/schema"
+    touch "$out"
+  '';
+  documentation = pkgs.runCommand "commonground-documentation" {
   nativeBuildInputs = [ pythonEnv ];
   GITHUB_SHA = sourceRevision;
   SOURCE_DATE_EPOCH = "1";
 } ''
   export HOME="$TMPDIR"
   cd ${source}
-  python ${./../catalogue-tools/test_schema.py} catalogue
   python -m sphinx -b html -W --keep-going -d "$TMPDIR/doctrees" catalogue "$out"
-  python catalogue-tools/validate.py "$out/needs.json"
-  python catalogue-tools/check_source.py catalogue --export "$out/needs.json"
+  python catalogue-tools/check_structure.py catalogue "$out/needs.json"
   test -f "$out/index.html"
   test -f "$out/overview.html"
   printf 'Source commit: %s\n' "$GITHUB_SHA" > "$out/build-info.txt"
 ''
+}

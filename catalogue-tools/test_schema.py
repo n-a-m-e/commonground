@@ -19,6 +19,9 @@ valid = "# Schema fixture\n\n" + record("goal", "Goal", "G_TEST") + record("comp
 cases = [
     ("valid", valid, None),
     ("missing-summary", valid.replace(":summary: Summary\n", ""), ("summary",)),
+    ("missing-approach", valid.replace(":approach: Approach\n", ""), ("approach",)),
+    ("missing-component", valid.replace(":uses: C_TEST\n", ""), ("uses",)),
+    ("missing-comparison", valid.replace(":compared_with: CMP_TEST\n", ""), ("compared_with",)),
     ("missing-goal", valid.replace(":goals: G_TEST\n", ""), ("goals",)),
     ("wrong-target-type", valid.replace(":goals: G_TEST", ":goals: C_TEST"), ("goals", "C_TEST")),
     ("unknown-target", valid.replace(":goals: G_TEST", ":goals: G_MISSING"), ("G_MISSING",)),
@@ -46,7 +49,12 @@ with tempfile.TemporaryDirectory() as temp:
         result = subprocess.run([sys.executable, "-m", "sphinx", "-b", "html", "-W", "--keep-going", str(src), str(src.parent / "out")], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         if expected is None:
             assert result.returncode == 0, result.stdout
-            assert (src.parent / "out" / "needs.json").exists(), result.stdout
+            first = src.parent / "out" / "needs.json"
+            assert first.exists(), result.stdout
+            second = src.parent / "repeat"
+            subprocess.run([sys.executable, "-m", "sphinx", "-b", "html", "-W", "-E", str(src), str(second)], check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+            assert first.read_bytes() == (second / "needs.json").read_bytes(), "Native needs.json is not byte-reproducible"
+            print("PASS: reproducible JSON")
         else:
             assert result.returncode != 0, f"{name}: invalid record was accepted"
             diagnostic = "\n".join(line for line in result.stdout.splitlines() if any(word in line for word in ("WARNING", "ERROR", "Field:", "Need path:", "Schema path:", "Schema message:", "User message:")))

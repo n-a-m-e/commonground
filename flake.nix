@@ -27,8 +27,7 @@
     # Only the files used by a component affect its Nix store path.
     catalogueFiles = pkgs.lib.fileset.unions [
       ./catalogue
-      ./catalogue-tools/check_source.py
-      ./catalogue-tools/validate.py
+      ./catalogue-tools/check_structure.py
     ];
     catalogueSource = pkgs.lib.fileset.toSource {
       root = ./.;
@@ -50,12 +49,22 @@
       src = webSource;
     };
     sourceRevision = if self ? rev then self.rev else self.dirtyRev or "local build";
-    documentation = import ./nix/documentation.nix {
+    docs = import ./nix/documentation.nix {
       inherit pkgs;
       sourceRevision = catalogueRevision;
       source = catalogueSource;
       sphinxNeedsSource = sphinx-needs-src.outPath;
     };
+    inherit (docs) documentation;
+    structureCheck = pkgs.runCommand "commonground-structure-check" {
+      nativeBuildInputs = [ pkgs.python312 ];
+    } ''
+      mkdir -p "$TMPDIR/tests"
+      cp ${./catalogue-tools/check_structure.py} "$TMPDIR/tests/check_structure.py"
+      cp ${./catalogue-tools/test_structure.py} "$TMPDIR/tests/test_structure.py"
+      python "$TMPDIR/tests/test_structure.py"
+      touch "$out"
+    '';
     # Sphinx is the canonical parser; publish only the public field allowlist.
     catalogueJson = pkgs.runCommand "commonground-catalogue-json" {
       nativeBuildInputs = [ pkgs.python312 ];
@@ -134,6 +143,8 @@
       documentation = documentation;
       web = composeCatalogue;
       dependency-locks = lockCheck;
+      schema = docs.schemaCheck;
+      structure = structureCheck;
       wasm-reference = wasmReference;
       site = site;
     };

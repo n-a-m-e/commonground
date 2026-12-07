@@ -21,3 +21,5 @@
 - Both Kotlin/Wasm builds use only native fetchNpmDeps and gradle.fetchDeps. Do not reintroduce alternative package managers. Run all native flake checks in CI; Nix and Hestia decide whether outputs require rebuilding. Keep browser smoke, time-dependent review checks and reviewed-lock deployment gates.
 
 - Define catalogue types, fields and links in catalogue/ubproject.toml, and complex schema rules in catalogue/schemas.json. Run native positive/negative schema fixtures before removing independent structural or validation safeguards. Keep a stable public JSON allowlist. Prefer an independent upstream Compose reference over an unverified local miniature.
+
+- Sphinx-Needs is the sole record parser and schema validator. The remaining check_structure.py checks source-directory coverage, actual calendar dates, nonempty titles and dependency cycles using Sphinx's exported docname. Keep native negative fixtures and residual structure tests as independently cached flake checks.
