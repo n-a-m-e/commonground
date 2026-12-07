@@ -20,6 +20,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Validate reference shell scripts
+        run: bash -n nix/wasm-reference/bootstrap-locks.sh && bash -n nix/wasm-proxy.sh
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
       - name: Lock pinned upstream inputs
         run: |

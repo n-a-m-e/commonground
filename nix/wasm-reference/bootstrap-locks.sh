@@ -18,15 +18,12 @@ test -s kotlin-js-store/wasm/yarn.lock
 cp kotlin-js-store/wasm/yarn.lock "$dest/workspace.yarn.lock"
 test -s "$dest/tooling.yarn.lock"
 test -s "$dest/tooling.package.json"
+hash_pattern='^[0-9a-df-np-sv-z]{52}$'
 for kind in workspace tooling; do
     echo "Prefetching immutable Yarn archives: $kind"
-    # The pinned Nixpkgs prefetcher uses console.log(hash), where hash
-    # already contains a newline from nix-hash. Ignore the trailing blank line.
     prefetch-yarn-deps "$dest/$kind.yarn.lock" | tee "$work/$kind.prefetch.log"
     awk 'NF { last=$0 } END { print last }' "$work/$kind.prefetch.log" > "$dest/$kind.hash"
-    if ! grep -Eq '^[0-9a-df-np-sv-z]{52}
-done
- "$dest/$kind.hash"; then
+    if ! grep -Eq "$hash_pattern" "$dest/$kind.hash"; then
         echo "Invalid Nix base32 cache hash for $kind:" >&2
         cat "$dest/$kind.hash" >&2
         exit 1
