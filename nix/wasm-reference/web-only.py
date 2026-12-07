@@ -35,3 +35,22 @@ start = text.index("    android {")
 end = text.index("    sourceSets {", start)
 text = text[:start] + text[end:]
 shared.write_text(text)
+
+# Kotlin 2.5.0 native ES-module distribution. Both targets must agree.
+for name in ("shared", "webApp"):
+    script = Path(name) / "build.gradle.kts"
+    text = script.read_text()
+    text = ("import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl\n"
+            "import org.jetbrains.kotlin.gradle.dsl.KotlinBrowserBundler\n" + text)
+    text = replace_once(text, "    wasmJs {\n", "    @OptIn(ExperimentalWasmDsl::class)\n    wasmJs {\n")
+    browser = "        browser(bundler = KotlinBrowserBundler.NONE)\n"
+    if name == "webApp":
+        browser = '        outputModuleName = "reference"\n' + browser
+    text = replace_once(text, "        browser()\n", browser)
+    script.write_text(text)
+html = Path("webApp/src/wasmJsMain/resources/index.html")
+html.write_text(replace_once(html.read_text(),
+    '<script type="application/javascript" src="webApp.js"></script>',
+    '<script src="./importmap-loader.js"></script>\n    <script type="module" src="./reference.mjs"></script>'))
+with Path("gradle.properties").open("a") as output:
+    output.write("\nkotlin.js.nodeJsToolchainMode=preinstalled\n")

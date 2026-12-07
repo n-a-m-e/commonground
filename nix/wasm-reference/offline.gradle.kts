@@ -49,7 +49,8 @@ tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinToolingSet
                 manifest.copyTo(cgCapture.resolve("tooling.package.json"), overwrite = true)
             }
             if (cgMirror != null) {
-                check(lock.readBytes().contentEquals(java.io.File(System.getenv("CG_TOOLING_LOCK")).readBytes())) {
+                val expected = System.getenv("CG_TOOLING_LOCK")?.takeIf { it.isNotBlank() }?.let { java.io.File(it) }
+                check(expected != null && expected.isFile && lock.readBytes().contentEquals(expected.readBytes())) {
                     "Kotlin tooling lock differs from the reviewed lock"
                 }
             }

@@ -27,15 +27,28 @@ if test -s "$dest/workspace.yarn.lock"; then
     mkdir -p kotlin-js-store/wasm
     cp "$dest/workspace.yarn.lock" kotlin-js-store/wasm/yarn.lock
 fi
+gradle --no-daemon --no-configuration-cache :webApp:wasmJsBrowserDistribution --dry-run | tee "$work/tasks.txt"
+if grep -E '(^|:)[^[:space:]]*[Ww]ebpack' "$work/tasks.txt"; then
+    echo "Unexpected Webpack task in reference production graph" >&2; exit 1
+fi
 gradle --no-daemon --stacktrace --no-configuration-cache --no-build-cache :webApp:wasmJsBrowserDistribution
+test -s webApp/build/dist/wasmJs/productionExecutable/reference.mjs
+test -s webApp/build/dist/wasmJs/productionExecutable/importmap-loader.js
 test -s kotlin-js-store/wasm/yarn.lock
 cp kotlin-js-store/wasm/yarn.lock "$work/capture/workspace.yarn.lock"
-test -s "$work/capture/tooling.yarn.lock"
-test -s "$work/capture/tooling.package.json"
+kinds=(workspace)
+locks=(workspace.yarn.lock)
+if test -s "$work/capture/tooling.dir"; then
+    test -s "$work/capture/tooling.yarn.lock"
+    test -s "$work/capture/tooling.package.json"
+    kinds+=(tooling)
+    locks+=(tooling.yarn.lock tooling.package.json)
+fi
+echo "Production dependency groups: ${kinds[*]}"
 # Use actual generated workspace and tooling directories, not synthetic manifests.
 # Hermeto first fills the local cache and then performs an offline reinstall.
 mkdir -p "$work/combined"
-for kind in workspace tooling; do
+for kind in "${kinds[@]}"; do
     project="$(cat "$work/capture/$kind.dir")"
     test -s "$project/package.json"
     test -s "$project/yarn.lock"
@@ -47,7 +60,7 @@ for kind in workspace tooling; do
     )
     cmp "$project/yarn.lock" "$work/capture/$kind.yarn.lock"
     # Combine native archives without renaming/repacking; reject cross-project collisions.
-    test -n "$(find "$work/$kind-mirror" -maxdepth 1 -type f -print -quit)"
+    shopt -s nullglob
     for archive in "$work/$kind-mirror/"*; do
         test -f "$archive" && test ! -L "$archive"
         target="$work/combined/$(basename "$archive")"
@@ -59,7 +72,7 @@ for kind in workspace tooling; do
     done
 done
 # Clean-cache verification: neither original node_modules nor Yarn cache may satisfy this check.
-for kind in workspace tooling; do
+for kind in "${kinds[@]}"; do
     project="$(cat "$work/capture/$kind.dir")"
     (
         cd "$project"
@@ -69,10 +82,12 @@ for kind in workspace tooling; do
     cmp "$project/yarn.lock" "$work/capture/$kind.yarn.lock"
 done
 # Do not silently replace reviewed locks. Candidate archives are staged only in CI.
-for lock in workspace.yarn.lock tooling.yarn.lock tooling.package.json; do
+for lock in "${locks[@]}"; do
     if test -e "$dest/$lock"; then cmp "$dest/$lock" "$work/capture/$lock"; fi
     cp "$work/capture/$lock" "$dest/$lock"
 done
 rm -rf "$dest/native-mirror"
 mv "$work/combined" "$dest/native-mirror"
 echo "Native mirror verified with empty Yarn caches: $(find "$dest/native-mirror" -type f | wc -l) archives"
+
+touch "$dest/native-mirror/.keep"

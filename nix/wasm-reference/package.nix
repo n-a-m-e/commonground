@@ -4,7 +4,6 @@
 let
   locks = ./locks;
   ready = builtins.pathExists (locks + "/workspace.yarn.lock")
-    && builtins.pathExists (locks + "/tooling.yarn.lock")
     && builtins.pathExists (locks + "/native-mirror.hash")
     && builtins.pathExists (locks + "/native-mirror");
   mirror = builtins.path {
@@ -49,7 +48,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     "$CG_NODE" --version
     "$CG_YARN" --version
     export CG_OFFLINE_MIRROR="${mirror}"
-    export CG_TOOLING_LOCK="${locks + "/tooling.yarn.lock"}"
+    export CG_TOOLING_LOCK="${if builtins.pathExists (locks + "/tooling.yarn.lock") then locks + "/tooling.yarn.lock" else ""}"
     export YARN_YARN_OFFLINE_MIRROR="$CG_OFFLINE_MIRROR"
     export YARN_YARN_OFFLINE_MIRROR_PRUNING=false
     export YARN_CACHE_FOLDER="$(mktemp -d)"
@@ -67,6 +66,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     runHook preInstall
     cmp kotlin-js-store/wasm/yarn.lock "${if ready then locks + "/workspace.yarn.lock" else ./deps.json}"
     test -f webApp/build/dist/wasmJs/productionExecutable/index.html
+    test -f webApp/build/dist/wasmJs/productionExecutable/reference.mjs
+    test -f webApp/build/dist/wasmJs/productionExecutable/importmap-loader.js
     mkdir -p "$out"
     cp -r webApp/build/dist/wasmJs/productionExecutable/. "$out/"
     runHook postInstall
