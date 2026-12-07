@@ -1,0 +1,107 @@
+name: COM-60 native Gradle controlled dependency change
+on:
+  push:
+    branches: [COM-60-reproducibility-conformance]
+    paths: ['.github/workflows/reproducibility-update.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+defaults:
+  run:
+    shell: bash
+    working-directory: nix/reproducibility-reference
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unreviewed-native-candidate-locks
+          run-id: 47919301825
+          github-token: ${{ github.token }}
+          path: nix/reproducibility-reference
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Validate the exact baseline
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'ec8e1aaff0969faca875d2b6351f1280110be9c0d4715294ff4a93599a5a1228  flake.lock' '43dad3be3b5d5e8d4684c1e5dbe388fc0fb737f9956f5aea0381eaec6d33015d  deps.json' | sha256sum -c -
+          out=$(nix build "path:$PWD#reference" --no-link --no-update-lock-file --option sandbox true --print-build-logs --print-out-paths)
+          test "$(nix hash path --type sha256 "$out")" = 'sha256-b+DXhqhPhq2QtMmiK6CVSKqlxxduBaObPh2azxAOoZ0='
+          mkdir -p "$RUNNER_TEMP/update-evidence"
+          cp flake.lock "$RUNNER_TEMP/update-evidence/original-flake.lock"
+          cp deps.json "$RUNNER_TEMP/update-evidence/original-deps.json"
+      - name: Deliberately change coroutines from 1.10.2 to 1.10.1
+        run: |
+          set -euo pipefail
+          # A known earlier release is intentional: test the update mechanism,
+          # not a recommendation to downgrade production dependencies.
+          # Patch only the temporary checkout's derivation, not the upstream pin.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("package.nix")
+          text=p.read_text()
+          anchor='  gradleBuildTask = '
+          assert text.count(anchor)==1
+          patch="""  postPatch = ''
+              substituteInPlace gradle/libs.versions.toml --replace-fail 'version = "1.10.2"' 'version = "1.10.1"'
+            '';
+          """
+          p.write_text(text.replace(anchor,patch+anchor))
+          PY
+          git diff -- package.nix > "$RUNNER_TEMP/update-evidence/fixture-change.patch"
+          if nix build "path:$PWD#reference" --no-link --no-update-lock-file --option sandbox true --print-build-logs > "$RUNNER_TEMP/update-evidence/stale-lock.log" 2>&1; then
+            echo "Stale dependency lock unexpectedly allowed changed dependency" >&2
+            exit 1
+          fi
+          grep -E 'kotlinx-coroutines-core(-jvm)?:1\.10\.1|kotlinx-coroutines-core(-jvm)?-1\.10\.1' "$RUNNER_TEMP/update-evidence/stale-lock.log"
+          grep -Ei 'could not (find|resolve|download)|404|not found' "$RUNNER_TEMP/update-evidence/stale-lock.log"
+          cmp deps.json "$RUNNER_TEMP/update-evidence/original-deps.json"
+      - name: Explicitly record candidate for changed dependency
+        run: |
+          set -euo pipefail
+          nix flake archive --json --no-update-lock-file "path:$PWD" > "$RUNNER_TEMP/reference-inputs.json"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          nix build "path:$PWD#update-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
+          "$RUNNER_TEMP/gradle-updater"
+          python3 - <<'PY'
+          import json, os
+          before=json.load(open(os.environ["RUNNER_TEMP"]+"/update-evidence/original-deps.json"))
+          after=json.load(open("deps.json"))
+          group="https://repo.maven.apache.org/maven2/org"
+          old="jetbrains/kotlinx#kotlinx-coroutines-core-jvm/1.10.2"
+          new="jetbrains/kotlinx#kotlinx-coroutines-core-jvm/1.10.1"
+          assert old in before[group] and new not in before[group]
+          assert new in after[group] and "jar" in after[group][new]
+          assert before[group][old]["jar"] != after[group][new]["jar"]
+          assert before != after
+          PY
+          cmp flake.lock "$RUNNER_TEMP/update-evidence/original-flake.lock"
+          cp deps.json "$RUNNER_TEMP/update-evidence/updated-deps.json"
+          diff -u "$RUNNER_TEMP/update-evidence/original-deps.json" deps.json > "$RUNNER_TEMP/update-evidence/deps.diff" || test "$?" = 1
+          # A second explicit recording must give the same candidate bytes.
+          nix build "path:$PWD#update-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
+          "$RUNNER_TEMP/gradle-updater"
+          cmp deps.json "$RUNNER_TEMP/update-evidence/updated-deps.json"
+      - name: Validate candidate in sandbox and force rebuild
+        run: |
+          set -euo pipefail
+          nix build "path:$PWD#reference" --no-link --no-update-lock-file --option sandbox true --print-build-logs
+          nix build "path:$PWD#reference" --no-link --no-update-lock-file --option sandbox true --rebuild --keep-failed --print-build-logs
+          out=$(nix build "path:$PWD#reference" --no-link --no-update-lock-file --print-out-paths)
+          test -f "$out/application/lib/kotlinx-coroutines-core-jvm-1.10.1.jar"
+          test ! -e "$out/application/lib/kotlinx-coroutines-core-jvm-1.10.2.jar"
+          nix hash path --type sha256 "$out" | tee "$RUNNER_TEMP/update-evidence/nar-hash.txt"
+          test "$(cat "$RUNNER_TEMP/update-evidence/nar-hash.txt")" != 'sha256-b+DXhqhPhq2QtMmiK6CVSKqlxxduBaObPh2azxAOoZ0='
+          cmp deps.json "$RUNNER_TEMP/update-evidence/updated-deps.json"
+          cmp flake.lock "$RUNNER_TEMP/update-evidence/original-flake.lock"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-controlled-change-evidence
+          path: ${{ runner.temp }}/update-evidence/
+          if-no-files-found: error
