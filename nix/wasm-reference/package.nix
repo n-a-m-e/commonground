@@ -1,6 +1,6 @@
-{ callPackage, gradle, src, nodejs, yarn }:
+{ callPackage, src }:
 callPackage ../wasm-build.nix {
-  inherit gradle src nodejs yarn;
+  inherit src;
   depsFile = ./deps.json;
   lockDir = ./locks;
   reference = true;

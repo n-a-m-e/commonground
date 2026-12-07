@@ -22,18 +22,34 @@
     # Use the pinned Nixpkgs defaults: Gradle 8.14.8, JDK 21, Node 24.
     inherit (pkgs) gradle nodejs yarn binaryen jdk;
     wasmReference = pkgs.callPackage ./nix/wasm-reference/package.nix {
-      inherit gradle nodejs yarn;
       src = wasm-template.outPath;
     };
     wasmReferenceNpm = pkgs.callPackage ./nix/wasm-build.nix {
-      inherit gradle nodejs yarn;
       src = wasm-template.outPath;
       reference = true;
-      depsFile = ./nix/wasm-reference/npm/deps.json;
+      depsFile = ./nix/wasm-reference/deps.json;
       lockDir = ./nix/wasm-reference/npm;
       npmLock = ./nix/wasm-reference/npm/package-lock.json;
       npmCache = pkgs.callPackage ./nix/npm-cache.nix {
         lock = ./nix/wasm-reference/npm/package-lock.json;
+      };
+    };
+    nativeNpmLock = ./nix/wasm-reference/npm/package-lock.json;
+    nativeNpmHashFile = ./nix/wasm-reference/npm/cache.hash;
+    nativeNpmSource = pkgs.runCommand "reference-npm-lock" {} ''
+      mkdir "$out"
+      cp ${nativeNpmLock} "$out/package-lock.json"
+    '';
+    nativeNpmReference = pkgs.callPackage ./nix/wasm-build.nix {
+      src = wasm-template.outPath;
+      reference = true;
+      depsFile = ./nix/wasm-reference/deps.json;
+      lockDir = ./nix/wasm-reference/npm;
+      npmLock = nativeNpmLock;
+      npmCache = pkgs.fetchNpmDeps {
+        src = nativeNpmSource;
+        hash = pkgs.lib.removeSuffix "\n" (builtins.readFile nativeNpmHashFile);
+        fetcherVersion = 1;
       };
     };
     # Only the files used by a component affect its Nix store path.
@@ -62,7 +78,6 @@
     # Stable content-based catalogue identity, not a global Git commit.
     catalogueRevision = builtins.baseNameOf (toString catalogueSource);
     composeCatalogue = pkgs.callPackage ./nix/compose-catalogue/package.nix {
-      inherit gradle nodejs yarn;
       src = webSource;
       sourceRevision = catalogueRevision;
     };
@@ -133,12 +148,14 @@
       catalogue-json = catalogueJson;
       web = composeCatalogue;
       browser-smoke = browserSmoke;
+      inherit (pkgs) prefetch-npm-deps;
       compose-catalogue = composeCatalogue;
       wasm-reference = wasmReference;
       wasm-reference-npm = wasmReferenceNpm;
-      wasm-reference-npm-deps-update = wasmReferenceNpm.mitmCache.updateScript;
       wasm-reference-deps-update = wasmReference.mitmCache.updateScript;
       gradle-deps-update = composeCatalogue.mitmCache.updateScript;
+    } // pkgs.lib.optionalAttrs (builtins.pathExists nativeNpmHashFile) {
+      wasm-reference-native-npm = nativeNpmReference;
     };
     devShells.${system} = {
       default = updateShell;
