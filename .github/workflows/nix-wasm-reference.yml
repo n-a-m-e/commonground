@@ -25,11 +25,21 @@ jobs:
         run: |
           nix flake lock
           git add flake.lock
-      - name: Record reference dependencies
+      - name: Resolve Yarn locks and immutable cache hashes
+        run: |
+          if ! test -s nix/wasm-reference/locks/workspace.hash || ! test -s nix/wasm-reference/locks/tooling.hash; then
+            nix develop .#wasm-reference-bootstrap --command bash nix/wasm-reference/bootstrap-locks.sh
+          fi
+          git add nix/wasm-reference/locks/
+      - name: Record reference dependencies with Yarn offline
         run: |
           nix build .#wasm-reference-deps-update --out-link result-reference-updater
           USE_BWRAP=0 ./result-reference-updater
           python3 -c 'import json; d=json.load(open("nix/wasm-reference/deps.json")); assert any(not k.startswith("!") for k in d)'
+          if grep -Eqi "registry\\.(yarnpkg\\.com|npmjs\\.org)" nix/wasm-reference/deps.json; then
+            echo "Unexpected NPM registry request in Gradle dependency recording" >&2
+            exit 1
+          fi
           git add nix/wasm-reference/deps.json
       - name: Build official web template in Nix sandbox
         run: |
@@ -44,4 +54,5 @@ jobs:
           path: |
             flake.lock
             nix/wasm-reference/deps.json
+            nix/wasm-reference/locks/
           if-no-files-found: warn

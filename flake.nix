@@ -41,6 +41,10 @@
       wasm-reference-deps-update = wasmReference.mitmCache.updateScript;
       gradle-deps-update = composeCatalogue.mitmCache.updateScript;
     };
+    devShells.${system}.wasm-reference-bootstrap = pkgs.mkShell {
+      packages = [ templateGradle pkgs.jdk17 pkgs.python312 pkgs.prefetch-yarn-deps pkgs.git pkgs.cacert ];
+      WASM_TEMPLATE_SRC = wasm-template.outPath;
+    };
     devShells.${system}.default = pkgs.mkShell {
       packages = [ gradle pkgs.jdk17 pkgs.python312 ];
     };
