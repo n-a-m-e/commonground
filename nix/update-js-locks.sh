@@ -29,15 +29,9 @@ export CG_BINARYEN="$(command -v wasm-opt)"
 export YARN_CACHE_FOLDER="$work/cache"
 export YARN_IGNORE_SCRIPTS=true YARN_IGNORE_PATH=true
 unset CG_OFFLINE_MIRROR YARN_YARN_OFFLINE_MIRROR
-if test -s "$dest/yarn.lock"; then
-    mkdir -p kotlin-js-store/wasm
-    cp "$dest/yarn.lock" kotlin-js-store/wasm/yarn.lock
-fi
 gradle --no-daemon --no-configuration-cache --stacktrace :kotlinWasmStoreYarnLock
 test -s kotlin-js-store/wasm/yarn.lock
 node "$repo/nix/yarn-lock-to-json.cjs" "$YARN_LOCK_PARSER" kotlin-js-store/wasm/yarn.lock > "$work/yarn.json"
-if test -s "$dest/yarn.lock"; then cmp "$dest/yarn.lock" kotlin-js-store/wasm/yarn.lock; fi
-if test -s "$dest/yarn.json"; then cmp "$dest/yarn.json" "$work/yarn.json"; fi
 cp kotlin-js-store/wasm/yarn.lock "$dest/yarn.lock"
 cp "$work/yarn.json" "$dest/yarn.json"
 echo "Direct immutable Yarn archives ($kind):"

@@ -7,74 +7,17 @@ on:
 permissions:
   contents: read
 jobs:
-  # One-time promotion from the successful, owner-approved run. This job is
-  # never used on PRs and does not overwrite already committed lock sets.
-  promote-locks:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: write
-      actions: read
-    outputs:
-      commit: ${{ steps.promote.outputs.commit }}
-      promoted: ${{ steps.promote.outputs.promoted }}
-    steps:
-      - uses: actions/checkout@v4
-      - name: Check for first lock promotion
-        id: missing
-        run: |
-          if git ls-files --error-unmatch flake.lock nix/wasm-reference/locks/yarn.lock nix/compose-catalogue/locks/yarn.lock >/dev/null 2>&1; then
-            echo "required=false" >> "$GITHUB_OUTPUT"
-          else
-            # Never replace a partly reviewed or manually changed lock set.
-            test "$(cat nix/wasm-reference/deps.json)" = '{}'
-            test "$(cat nix/compose-catalogue/deps.json)" = '{}'
-            test ! -e flake.lock
-            test ! -e nix/wasm-reference/locks/yarn.lock
-            test ! -e nix/compose-catalogue/locks/yarn.lock
-            echo "required=true" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Retrieve verified locks from successful run 47739591074
-        if: steps.missing.outputs.required == 'true'
-        uses: actions/download-artifact@v4
-        with:
-          name: nix-lock-candidates
-          run-id: 47739591074
-          github-token: ${{ github.token }}
-          path: reviewed-locks
-      - name: Commit exactly the reviewed lock bytes
-        id: promote
-        env:
-          REQUIRED: ${{ steps.missing.outputs.required }}
-        run: |
-          if [[ "$REQUIRED" == true ]]; then
-            (cd reviewed-locks && sha256sum -c ../nix/reviewed-locks.sha256)
-            while read -r hash path; do
-              cp "reviewed-locks/$path" "$path"
-              git add -- "$path"
-            done < nix/reviewed-locks.sha256
-            git config user.name 'github-actions[bot]'
-            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-            git commit -m 'COM-75 Commit verified Nix, Gradle and Yarn locks from run 47739591074'
-            git push origin HEAD:main
-            echo "promoted=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "promoted=false" >> "$GITHUB_OUTPUT"
-          fi
-          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
   build:
-    needs: promote-locks
-    if: always() && (needs.promote-locks.result == 'success' || needs.promote-locks.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    outputs:
+      candidate: ${{ steps.refresh.outputs.changed }}
     permissions:
       contents: read
       actions: read
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: ${{ needs.promote-locks.outputs.commit || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Require committed dependency locks
@@ -95,20 +38,42 @@ jobs:
           version: v3.1.0
           upstream-cache-filter: true
           read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Refresh Gradle lock candidates for toolchain migration
+        id: refresh
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          changed=false
+          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || ! git diff --quiet "$BASE_SHA" HEAD -- flake.nix flake.lock gradle build.gradle.kts settings.gradle.kts gradle.properties nix/wasm-build.nix; then
+            bash nix/update-locks.sh --gradle-only
+            if ! git diff --cached --quiet -- nix/wasm-reference/deps.json nix/compose-catalogue/deps.json; then changed=true; fi
+          fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
+      - name: Preserve proposed Gradle locks
+        if: always() && steps.refresh.outputs.changed == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gradle-lock-candidates
+          path: |
+            nix/wasm-reference/deps.json
+            nix/compose-catalogue/deps.json
       - name: Determine whether reference inputs changed
         id: reference
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
           EVENT: ${{ github.event_name }}
-          PROMOTED: ${{ needs.promote-locks.outputs.promoted }}
         run: |
-          if [[ "$EVENT" == workflow_dispatch || "$PROMOTED" == true ]] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+          if [[ "$EVENT" == workflow_dispatch ]] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
             echo "required=true" >> "$GITHUB_OUTPUT"
           elif ! git diff --quiet "$BASE_SHA" HEAD -- flake.nix flake.lock nix/wasm-reference nix/wasm-build.nix nix/wasm-tools.gradle.kts nix/update-js-locks.sh nix/yarn-lock-to-json.cjs nix/update-locks.sh .github/workflows/pages.yml; then
             echo "required=true" >> "$GITHUB_OUTPUT"
           else
             echo "required=false" >> "$GITHUB_OUTPUT"
           fi
+      - name: Validate native flake checks
+        run: |
+          nix flake check --no-build --no-update-lock-file
+          nix build .#checks.x86_64-linux.dependency-locks .#checks.x86_64-linux.catalogue --no-update-lock-file --option sandbox true
       - name: Start build performance report
         run: |
           {
@@ -144,13 +109,13 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
       - name: Prepare Pages artifact
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.promote-locks.outputs.promoted != 'true'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.refresh.outputs.changed != 'true'
         uses: actions/upload-pages-artifact@v4
         with:
           path: result-site
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.promote-locks.outputs.promoted != 'true'
-    needs: [promote-locks, build]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.candidate != 'true'
+    needs: build
     runs-on: ubuntu-24.04
     concurrency:
       group: github-pages

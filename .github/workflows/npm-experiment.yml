@@ -1,0 +1,27 @@
+name: Yarn-free Kotlin reference experiment
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'nix/npm-experiment.sh'
+      - '.github/workflows/npm-experiment.yml'
+permissions:
+  contents: read
+jobs:
+  npm-reference:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Test Kotlin native NPM with default Nixpkgs toolchain
+        run: nix develop .#npm-experiment --no-update-lock-file --command bash nix/npm-experiment.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: npm-reference-candidate
+          path: npm-experiment-results/
+          if-no-files-found: warn

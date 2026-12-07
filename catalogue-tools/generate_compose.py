@@ -63,13 +63,14 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("source", type=Path)
     parser.add_argument("json_output", type=Path)
-    parser.add_argument("kotlin_output", type=Path)
+    parser.add_argument("kotlin_output", type=Path, nargs="?")
     args = parser.parse_args()
     data = snapshot(json.loads(args.source.read_text(encoding="utf-8")))
-    for path in (args.json_output, args.kotlin_output):
+    for path in filter(None, (args.json_output, args.kotlin_output)):
         path.parent.mkdir(parents=True, exist_ok=True)
     args.json_output.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    args.kotlin_output.write_text(generate_kotlin(data), encoding="utf-8")
+    if args.kotlin_output:
+        args.kotlin_output.write_text(generate_kotlin(data), encoding="utf-8")
     print("Generated catalogue snapshot: " + str(len(data["records"])) + " records")
 
 if __name__ == "__main__":

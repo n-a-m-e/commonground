@@ -1,5 +1,5 @@
 # Shared native Kotlin/Wasm packaging. Pkl's Gradle recorder is retained.
-{ lib, stdenvNoCC, fetchurl, linkFarm, gradle, jdk17, python312, nodejs,
+{ lib, stdenvNoCC, fetchurl, linkFarm, gradle, jdk, python312, nodejs,
   yarn, binaryen, src, depsFile, lockDir, reference ? false, sourceRevision ? "local build" }:
 let
   ready = builtins.pathExists (lockDir + "/yarn.lock") && builtins.pathExists (lockDir + "/yarn.json");
@@ -18,14 +18,14 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
   pname = if reference then "commonground-wasm-reference" else "commonground-compose-catalogue";
   version = "0.1.0";
   inherit src;
-  nativeBuildInputs = [ gradle jdk17 python312 nodejs yarn binaryen ];
+  nativeBuildInputs = [ gradle jdk python312 nodejs yarn binaryen ];
   mitmCache = gradle.fetchDeps { pkg = finalAttrs.finalPackage; data = depsFile; };
   gradleBuildTask = task;
   gradleUpdateTask = task;
   gradleFlags = [
     "--stacktrace" "--no-configuration-cache" "--no-build-cache"
     "-Porg.gradle.java.installations.auto-download=false"
-    "-Dorg.gradle.java.home=${jdk17}"
+    "-Dorg.gradle.java.home=${jdk}"
     "-Pkotlin.js.nodeJsToolchainMode=preinstalled"
     "-Pkotlin.js.nodeJsToolchainPreinstalledExecutable=${nodejs}/bin/node"
   ];
