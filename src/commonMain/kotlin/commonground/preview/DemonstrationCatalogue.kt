@@ -8,13 +8,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import commonground.theme.CommonGroundTheme
+import commonground.catalogue.CatalogueSnapshot
 
 // Standard Compose navigation for existing previews; no preview processor or new product functionality.
 private class Demo(val title: String, val content: @Composable () -> Unit)
-private val demos = listOf(
-    Demo("Platform features") { PlatformFeaturesScreenPreview() },
-    Demo("Platform features · wide") { PlatformFeaturesWideScreenPreview() },
-    Demo("Settings / About") { CatalogueAboutScreenPreview() },
+private fun demos(snapshot: CatalogueSnapshot) = listOf(
+    Demo("Platform features") { PlatformFeaturesScreenPreview(snapshot) },
+    Demo("Platform features · wide") { PlatformFeaturesWideScreenPreview(snapshot) },
+    Demo("Settings / About") { CatalogueAboutScreenPreview(snapshot) },
     Demo("Five connected roles") { ConnectedRolesScreenPreview() },
     Demo("Organisation dashboard") { OrganisationScreenPreview() },
     Demo("Organisation dashboard · wide") { OrganisationWideScreenPreview() },
@@ -31,7 +32,8 @@ private val demos = listOf(
 )
 
 @Composable
-fun DemonstrationCatalogue() = CommonGroundTheme {
+fun DemonstrationCatalogue(snapshot: CatalogueSnapshot) = CommonGroundTheme {
+    val demos = remember(snapshot) { demos(snapshot) }
     var selected by remember { mutableStateOf<Int?>(null) }
     Surface(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {

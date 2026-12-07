@@ -23,7 +23,17 @@ with tempfile.TemporaryDirectory() as directory:
             page.on("response", lambda response: errors.append(
                 f"{response.status}: {response.url}") if response.status >= 400
                 and not response.url.endswith("/favicon.ico") else None)
-            page.goto(f"http://127.0.0.1:{server.server_port}/commonground/")
+            url = f"http://127.0.0.1:{server.server_port}/commonground/"
+            is_catalogue = (Path(sys.argv[1]) / "features/catalogue.json").is_file()
+            if is_catalogue:
+                with page.expect_response(lambda r: r.url.endswith("/features/catalogue.json"), timeout=60000) as response:
+                    page.goto(url)
+                assert response.value.status == 200
+                data = response.value.json()
+                assert data["schema_version"] == 1 and any(r["type"] == "feature" for r in data["records"])
+                page.wait_for_function("document.documentElement.dataset.catalogueReady === 'true'", timeout=60000)
+            else:
+                page.goto(url)
             page.locator("canvas").first.wait_for(state="visible", timeout=60_000)
             page.wait_for_timeout(1000)
             assert not errors, errors

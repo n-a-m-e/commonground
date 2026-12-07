@@ -1,35 +1,41 @@
 package commonground.catalogue
 
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Transient
+
 /** Public, versioned snapshot; independent of Sphinx's internal schema. */
+@Serializable
 data class CatalogueSnapshot(
-    val schemaVersion: Int,
-    val sourceRevision: String,
+    @SerialName("schema_version") val schemaVersion: Int,
+    @SerialName("source_revision") val sourceRevision: String,
     val records: List<CatalogueRecord>,
 ) {
-    val byId: Map<String, CatalogueRecord> = records.associateBy { it.id }
-    val features: List<CatalogueRecord> = records.filter { it.kind == "feature" }.sortedBy { it.title }
-    val goals: List<CatalogueRecord> = records.filter { it.kind == "goal" }.sortedBy { it.title }
+    @Transient val byId: Map<String, CatalogueRecord> = records.associateBy { it.id }
+    @Transient val features: List<CatalogueRecord> = records.filter { it.kind == "feature" }.sortedBy { it.title }
+    @Transient val goals: List<CatalogueRecord> = records.filter { it.kind == "goal" }.sortedBy { it.title }
 }
 
+@Serializable
 data class CatalogueRecord(
     val id: String,
-    val kind: String,
+    @SerialName("type") val kind: String,
     val title: String,
     val summary: String,
     val approach: String,
     val beneficiary: String,
     val status: String,
     val delivery: String,
-    val reviewState: String,
-    val reviewedOn: String,
-    val sourceUrl: String,
+    @SerialName("review_state") val reviewState: String,
+    @SerialName("reviewed_on") val reviewedOn: String,
+    @SerialName("source_url") val sourceUrl: String,
     val tracking: String,
     val goals: List<String>,
     val uses: List<String>,
-    val dependsOn: List<String>,
-    val comparedWith: List<String>,
+    @SerialName("depends_on") val dependsOn: List<String>,
+    @SerialName("compared_with") val comparedWith: List<String>,
     val requires: List<String>,
-    val belongsTo: List<String>,
+    @SerialName("belongs_to") val belongsTo: List<String>,
     val affects: List<String>,
     val verifies: List<String>,
     val supersedes: List<String>,

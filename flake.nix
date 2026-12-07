@@ -65,9 +65,6 @@
     webSource = pkgs.lib.fileset.toSource {
       root = ./.;
       fileset = pkgs.lib.fileset.unions [
-        catalogueFiles
-        ./catalogue-tools/build_snapshot.py
-        ./catalogue-tools/generate_compose.py
         ./src
         ./gradle
         ./build.gradle.kts
@@ -79,7 +76,6 @@
     catalogueRevision = builtins.baseNameOf (toString catalogueSource);
     composeCatalogue = pkgs.callPackage ./nix/compose-catalogue/package.nix {
       src = webSource;
-      sourceRevision = catalogueRevision;
     };
     sourceRevision = if self ? rev then self.rev else self.dirtyRev or "local build";
     documentation = import ./nix/documentation.nix {
@@ -94,7 +90,7 @@
       GITHUB_SHA = catalogueRevision;
     } ''
       mkdir -p "$out"
-      python ${./catalogue-tools/generate_compose.py} ${documentation}/needs.json "$out/catalogue.json"
+      python ${./catalogue-tools/generate_catalogue.py} ${documentation}/needs.json "$out/catalogue.json"
     '';
     lockCheck = pkgs.runCommand "commonground-lock-check" {
       nativeBuildInputs = [ pkgs.python312 nodejs ];
@@ -107,11 +103,10 @@
     '';
     site = pkgs.runCommand "commonground-pages" { nativeBuildInputs = [ pkgs.python312 ]; inherit sourceRevision; } ''
       mkdir -p "$out"
-      cp -r ${composeCatalogue}/gallery/. "$out/"
+      cp -r ${composeCatalogue}/. "$out/"
       test ! -e "$out/features"
       mkdir "$out/features"
       cp -r ${documentation}/. "$out/features/"
-      cmp ${composeCatalogue}/data/catalogue.json ${catalogueJson}/catalogue.json
       cp ${catalogueJson}/catalogue.json "$out/features/"
       test -f "$out/index.html"
       test -f "$out/features/index.html"

@@ -2,37 +2,15 @@
 // Changed: published plugin version, CommonGround group, generated public catalogue.
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinBrowserBundler
-import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.kotlinxSerialization)
 }
 
 group = "org.commonground"
-
-val generatedCatalogueDir = layout.buildDirectory.dir("generated/catalogue/kotlin")
-val catalogueJson = layout.buildDirectory.file("generated/catalogue/catalogue.json")
-val generateCatalogue by tasks.registering(Exec::class) {
-    group = "documentation"
-    description = "Validate public feature records and generate Compose data and JSON"
-    inputs.dir("catalogue")
-    inputs.dir("catalogue-tools")
-    inputs.property("sourceRevision", providers.environmentVariable("GITHUB_SHA").orElse("local build"))
-    outputs.dir(generatedCatalogueDir)
-    outputs.file(catalogueJson)
-    commandLine(
-        providers.environmentVariable("PYTHON").orElse("python3").get(),
-        "catalogue-tools/build_snapshot.py",
-        catalogueJson.get().asFile.absolutePath,
-        generatedCatalogueDir.get().file("commonground/catalogue/GeneratedCatalogue.kt").asFile.absolutePath,
-    )
-}
-
-// Associate the generated source directory with its producing task so that
-// consumers receive both the directory and its build dependency.
-val generatedCatalogueSources = files(generatedCatalogueDir).builtBy(generateCatalogue)
 
 kotlin {
     @OptIn(ExperimentalWasmDsl::class)
@@ -44,9 +22,10 @@ kotlin {
 
     sourceSets {
         commonMain {
-            kotlin.srcDir(generatedCatalogueSources)
             dependencies {
                 implementation(libs.compose.runtime)
+                implementation(libs.kotlinx.serialization.json)
+                implementation(libs.kotlinx.coroutines.core)
                 implementation(libs.compose.foundation)
                 implementation(libs.compose.material3)
                 implementation(libs.compose.ui)
@@ -54,9 +33,5 @@ kotlin {
             }
         }
     }
-}
-
-tasks.withType<KotlinCompilationTask<*>>().configureEach {
-    dependsOn(generateCatalogue)
 }
 

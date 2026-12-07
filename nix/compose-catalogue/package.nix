@@ -1,6 +1,6 @@
-{ callPackage, src, sourceRevision }:
+{ callPackage, src }:
 callPackage ../wasm-build.nix {
-  inherit src sourceRevision;
+  inherit src;
   depsFile = ./deps.json;
   lockDir = ./locks;
 }

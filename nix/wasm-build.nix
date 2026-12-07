@@ -1,6 +1,6 @@
 # Shared native Kotlin/Wasm packaging. Pkl's Gradle recorder is retained.
 { lib, stdenvNoCC, fetchurl, linkFarm, gradle, jdk, python312, nodejs,
-  yarn, binaryen, src, depsFile, lockDir, reference ? false, sourceRevision ? "local build",
+  yarn, binaryen, src, depsFile, lockDir, reference ? false,
   npmLock ? null, npmCache ? null }:
 let
   useNpm = npmLock != null;
@@ -17,7 +17,7 @@ let
   }) entries);
   dist = (lib.optionalString reference "webApp/") + "build/dist/wasmJs/productionExecutable";
   module = if reference then "reference" else "commonground";
-  task = if reference then ":webApp:wasmJsBrowserDistribution" else "generateCatalogue wasmJsBrowserDistribution";
+  task = if reference then ":webApp:wasmJsBrowserDistribution" else "wasmJsBrowserDistribution";
 in stdenvNoCC.mkDerivation (finalAttrs: {
   pname = if reference && useNpm then "commonground-wasm-reference-npm" else if reference then "commonground-wasm-reference" else "commonground-compose-catalogue";
   version = "0.1.0";
@@ -33,8 +33,6 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
     "-Pkotlin.js.nodeJsToolchainMode=preinstalled"
     "-Pkotlin.js.nodeJsToolchainPreinstalledExecutable=${nodejs}/bin/node"
   ];
-  env.GITHUB_SHA = sourceRevision;
-  env.PYTHON = "${python312}/bin/python3";
   postPatch = lib.optionalString reference ''
     python3 ${./wasm-reference/web-only.py}
   '' + ''
@@ -84,14 +82,8 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
     test -s ${dist}/${module}.mjs
     test -s ${dist}/importmap-loader.js
     find ${dist} -type f -name '*.wasm' -print -quit | grep -q .
-  '' + (if reference then ''
     mkdir -p "$out"
     cp -r ${dist}/. "$out/"
-  '' else ''
-    mkdir -p "$out/gallery" "$out/data"
-    cp -r ${dist}/. "$out/gallery/"
-    cp build/generated/catalogue/catalogue.json "$out/data/"
-  '') + ''
     runHook postInstall
   '';
 })
