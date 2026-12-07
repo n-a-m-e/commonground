@@ -65,3 +65,16 @@ Sphinx-Needs configuration now follows the pinned upstream's docs/ubproject.toml
 
 ## Native validation confirmed and duplicate parser retired
 Uploaded logs_129106816281.zip (c58d0a5) and logs_129107415585.zip (581fdd1) both built and deployed successfully. Latest schema suite passed 15/15, native validation zero warnings, 104 features/163 records, public JSON browser HTTP 200, zero overdue/future review dates. Inspected successful artifact 16030634205: all 163 exports contain docname with expected categories (104 features, 22 comparisons, 17 components, 14 goals, 4 requirements, 1 decision, 1 test). Remove independent field parser and duplicate schema rules; retain small export-based directory/type coverage, nonempty title, calendar validity and dependency-cycle checks, plus residual regression cases. Added missing approach/component/comparison negative fixtures and byte comparison of two clean native JSON exports. Native schema and residual structure tests are independent cached flake checks; ordinary catalogue data edits no longer invalidate fixtures. The previous raw-field parity check is deliberately replaced by Sphinx as sole parser; source-field transformations are now governed by Sphinx's semantics. New cleanup requires verification; current deployment remains proven.
+
+## Separate dependency maintenance (current)
+Production Pages workflow only checks committed inputs, runs native Nix checks, review dates, browser smoke and deploys the verified main commit. It never modifies dependency locks, and checks tracked files are unchanged. The separate dependency-maintenance workflow is manually dispatched for actual network recording; it uses read-only credentials and Hestia, runs all sandbox and browser tests, uploads a candidate patch, exact locks and base commit only on success. Review the artifact and apply the patch to a branch for review, or explicitly commit reviewed locks under COM-75's existing authorization. No automatic branch or pull request creation, no deployment from the maintenance workflow. Push/PR changes to the updater run only source-selection regression tests (no online dependency recording).
+
+Commands:
+
+    nix run .#update-locks
+    nix run .#update-locks -- web
+    nix run .#update-locks -- reference
+    nix run .#update-locks -- web --gradle-only
+    nix run .#update-locks -- --check-source
+
+The updater does not stage or commit files. It uses the exact Nix webSource snapshot (including tracked uncommitted edits) and rejects untracked build inputs; add new files with git add or git add -N. The reference source and tool scripts are pinned by the invoking flake. NPM prefetch uses the Nixpkgs executable directly; publish the new lock/hash pair only after prefetch succeeds. Native Gradle recording uses the same current flake and source filter. For upstream updates, deliberately edit the immutable revision(s) in flake.nix, run nix flake lock, then invoke the updater. No automatic advancement of pins or silent lockfile changes. Review git diff and run nix flake check before committing. The workflow source-selection test covers tracked dirty files, rejection of untracked input, and intent-to-add. Full maintenance recording requires manual dispatch.

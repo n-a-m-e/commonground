@@ -1,0 +1,98 @@
+name: CommonGround dependency maintenance
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Dependency target
+        type: choice
+        options: [all, web, reference]
+        default: all
+      gradle_only:
+        description: Refresh only Maven dependency recording
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - 'nix/update-locks.sh'
+      - 'nix/update-npm-lock.sh'
+      - 'flake.nix'
+      - '.github/workflows/dependency-maintenance.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'nix/update-locks.sh'
+      - 'nix/update-npm-lock.sh'
+      - 'flake.nix'
+      - '.github/workflows/dependency-maintenance.yml'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  source-selection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Verify maintenance sees tracked uncommitted edits and rejects untracked inputs
+        run: |
+          nix run .#update-locks --no-update-lock-file -- --help
+          printf '\n# maintenance source selection regression\n' >> gradle.properties
+          nix run .#update-locks --no-update-lock-file -- --check-source
+          touch gradle/maintenance-untracked-test.txt
+          if nix run .#update-locks --no-update-lock-file -- --check-source > source-check.log 2>&1; then
+            echo "Untracked dependency input was accepted" >&2
+            exit 1
+          fi
+          grep -F 'Untracked build inputs' source-check.log
+          git add -N gradle/maintenance-untracked-test.txt
+          nix run .#update-locks --no-update-lock-file -- --check-source
+  refresh:
+    if: github.event_name == 'workflow_dispatch'
+    needs: source-selection
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
+        with:
+          version: v3.1.0
+          upstream-cache-filter: true
+          read-only: true
+      - name: Record candidate dependency locks
+        env:
+          TARGET: ${{ inputs.target }}
+          GRADLE_ONLY: ${{ inputs.gradle_only }}
+          USE_BWRAP: '0'
+        run: |
+          args=("$TARGET")
+          if [[ "$GRADLE_ONLY" == true ]]; then args+=(--gradle-only); fi
+          nix run .#update-locks --no-update-lock-file -- "${args[@]}"
+          git diff HEAD -- flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm > dependency-locks.patch
+      - name: Validate candidate locks in native sandbox
+        run: |
+          nix flake check --no-update-lock-file --option sandbox true --print-build-logs
+          nix run .#review-dates --no-update-lock-file
+          nix build .#site --no-update-lock-file --out-link result-site
+          nix run .#browser-smoke --no-update-lock-file -- result-site
+          git rev-parse HEAD > candidate-base.txt
+      - name: Publish reviewed-by-CI candidate files for human review
+        uses: actions/upload-artifact@v4
+        with:
+          name: verified-dependency-lock-candidates
+          path: |
+            candidate-base.txt
+            dependency-locks.patch
+            flake.lock
+            nix/wasm-reference/deps.json
+            nix/wasm-reference/npm/package-lock.json
+            nix/wasm-reference/npm/cache.hash
+            nix/compose-catalogue/deps.json
+            nix/compose-catalogue/npm/package-lock.json
+            nix/compose-catalogue/npm/cache.hash
+          if-no-files-found: error

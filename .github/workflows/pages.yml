@@ -4,19 +4,12 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
-    inputs:
-      refresh_gradle_locks:
-        description: "Generate proposed Gradle lock updates (review before committing)"
-        type: boolean
-        default: false
 permissions:
   contents: read
 jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    outputs:
-      candidate: ${{ steps.refresh.outputs.changed }}
     permissions:
       contents: read
       actions: read
@@ -42,22 +35,6 @@ jobs:
           version: v3.1.0
           upstream-cache-filter: true
           read-only: ${{ github.event_name == 'pull_request' }}
-      - name: Refresh Gradle locks only on explicit maintenance dispatch
-        id: refresh
-        if: github.event_name == 'workflow_dispatch' && inputs.refresh_gradle_locks
-        run: |
-          bash nix/update-locks.sh --gradle-only
-          changed=false
-          if ! git diff --cached --quiet -- nix/wasm-reference/deps.json nix/compose-catalogue/deps.json; then changed=true; fi
-          echo "changed=$changed" >> "$GITHUB_OUTPUT"
-      - name: Preserve proposed Gradle locks
-        if: always() && steps.refresh.outputs.changed == 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: gradle-lock-candidates
-          path: |
-            nix/wasm-reference/deps.json
-            nix/compose-catalogue/deps.json
       - name: Start build performance report
         run: |
           {
@@ -94,13 +71,15 @@ jobs:
           path: result-site/
           if-no-files-found: error
           include-hidden-files: true
+      - name: Ensure build did not modify tracked sources or locks
+        run: git diff --exit-code HEAD
       - name: Prepare Pages artifact
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.refresh.outputs.changed != 'true'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v4
         with:
           path: result-site
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.candidate != 'true'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-24.04
     concurrency:

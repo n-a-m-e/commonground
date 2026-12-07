@@ -117,6 +117,20 @@
         python ${./catalogue-tools/review_dates.py} "${documentation}/needs.json" "$@"
       '';
     };
+    updateLocks = pkgs.writeShellApplication {
+      name = "update-locks";
+      runtimeInputs = [ pkgs.nix pkgs.git pkgs.coreutils pkgs.diffutils pkgs.gnugrep
+        gradle jdk nodejs binaryen pkgs.python312 pkgs.prefetch-npm-deps ];
+      text = ''
+        export CG_WEB_SRC="${webSource}"
+        export WASM_TEMPLATE_SRC="${wasm-template.outPath}"
+        export CG_REFERENCE_PATCH="${./nix/wasm-reference/web-only.py}"
+        export CG_WASM_TOOLS="${./nix/wasm-tools.gradle.kts}"
+        export CG_NPM_UPDATER="${./nix/update-npm-lock.sh}"
+        export NIX_SSL_CERT_FILE="''${NIX_SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
+        exec bash ${./nix/update-locks.sh} "$@"
+      '';
+    };
     updateShell = pkgs.mkShell {
       packages = [ gradle jdk pkgs.python312 nodejs binaryen pkgs.git pkgs.cacert ];
       WASM_TEMPLATE_SRC = wasm-template.outPath;
@@ -129,6 +143,7 @@
       web = composeCatalogue;
       browser-smoke = browserSmoke;
       review-dates = reviewDates;
+      update-locks = updateLocks;
       inherit (pkgs) prefetch-npm-deps;
       compose-catalogue = composeCatalogue;
       wasm-reference = wasmReference;
