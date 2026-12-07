@@ -40,3 +40,6 @@ For this proof of concept, CI stages the native mirror directory only in its tem
 
 ## Bundler-free experiment (2026-12-07)
 Owner approved removal of Webpack and optional Artboard. logs_129057029030.zip confirms Wasm optimisation succeeded and production Webpack failed launching the legacy downloaded Node executable (ENOENT). Reference now uses Kotlin 2.5.0 browser(NONE) in both modules, explicit module name, generated import-map loader, and official preinstalled Node toolchain. Reject Webpack in production task graph. Retain native Yarn mirror for remaining npm dependencies; capture separate tooling lock only if task runs. Experimental mode, not verified. https://kotlinlang.org/docs/whatsnew25.html#support-for-browser-applications-without-webpack
+
+## Replacement of temporary mirror experiment
+The successful bundler-free reference used one archive and no tooling cache. Direct immutable fetchurl/linkFarm from Yarn lock is now the production approach; the old mirror adapter and temporary mirror bootstrap are removed. The shared Nix build recipe rejects Kotlin tooling setup, uses Binaryen from pinned Nixpkgs, and both reference and CommonGround are tested through the consolidated Pages workflow. Candidate lock generation and full CI verification pending.

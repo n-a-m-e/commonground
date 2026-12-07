@@ -1,157 +1,73 @@
-name: Documentation and Compose catalogue Pages
-
-# Replaces Artboard export with a standard Compose/Wasm application. Preserve third-party notices.
-# A single Pages artifact prevents the two sites from overwriting each other.
+name: CommonGround Nix build and Pages
 on:
   pull_request:
-    paths:
-      - 'src/**'
-      - 'catalogue/**'
-      - 'catalogue-tools/**'
-      - 'gradle/**'
-      - '*.gradle.kts'
-      - '*.gradle'
-      - 'gradle.properties'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'licenses/**'
-      - '.github/workflows/pages.yml'
   push:
     branches: [main]
-    paths:
-      - 'src/**'
-      - 'catalogue/**'
-      - 'catalogue-tools/**'
-      - 'gradle/**'
-      - '*.gradle.kts'
-      - '*.gradle'
-      - 'gradle.properties'
-      - 'gradlew'
-      - 'gradlew.bat'
-      - 'licenses/**'
-      - '.github/workflows/pages.yml'
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
-  catalogue:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-          cache: pip
-          cache-dependency-path: catalogue/requirements.txt
-      - name: Validate canonical records before installing dependencies
-        run: |
-          python catalogue-tools/check_source.py catalogue --source-json build/source-needs.json
-          python catalogue-tools/validate.py build/source-needs.json
-      - name: Install documentation dependencies
-        run: python -m pip install -r catalogue/requirements.txt
-      - name: Build and validate catalogue
-        run: |
-          python -m pip check
-          python -m sphinx -b html -W --keep-going catalogue build/catalogue
-          python catalogue-tools/validate.py build/catalogue/needs.json
-          python catalogue-tools/check_source.py catalogue --export build/catalogue/needs.json
-          test -f build/catalogue/index.html
-          test -f build/catalogue/overview.html
-          printf 'Source commit: %s\nBuild time (UTC): %s\n' "$GITHUB_SHA" "$(date -u +%FT%TZ)" > build/catalogue/build-info.txt
-      - uses: actions/upload-artifact@v4
-        with:
-          name: catalogue-preview
-          path: build/catalogue
-          if-no-files-found: error
-  compose:
-    # Playwright 1.57 supports Ubuntu 24.04, not ubuntu-latest (26.04).
+  build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 90
+    outputs:
+      reviewed: ${{ steps.lock-state.outputs.reviewed }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
         with:
-          python-version: '3.12'
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '9.5.0'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-      - name: Confirm native distribution task graph
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Inspect committed locks
+        id: lock-state
         run: |
-          gradle --no-daemon --no-configuration-cache wasmJsBrowserDistribution --dry-run | tee build-graph.txt
-          if grep -E '(^|:)[^[:space:]]*[Ww]ebpack' build-graph.txt; then exit 1; fi
-      - name: Generate public catalogue and native Compose distribution
-        run: gradle --no-daemon --no-configuration-cache generateCatalogue wasmJsBrowserDistribution
-      - name: Check export
-        run: |
-          test -f build/dist/wasmJs/productionExecutable/index.html
-          test -f build/dist/wasmJs/productionExecutable/commonground.mjs
-          test -f build/dist/wasmJs/productionExecutable/importmap-loader.js
-          test -f build/generated/catalogue/catalogue.json
-      - name: Browser smoke test at Pages-style subpath
-        run: |
-          python -m pip install playwright==1.57.0
-          python -m playwright install --with-deps chromium
-          python catalogue-tools/smoke_browser.py build/dist/wasmJs/productionExecutable
-      - uses: actions/upload-artifact@v4
-        with:
-          name: compose-preview
-          path: build/dist/wasmJs/productionExecutable
-          if-no-files-found: error
-      - uses: actions/upload-artifact@v4
-        with:
-          name: public-catalogue-data
-          path: build/generated/catalogue/catalogue.json
-          if-no-files-found: error
-  assemble:
-    needs: [catalogue, compose]
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: compose-preview
-          path: site
-      - name: Check reserved catalogue path
-        run: test ! -e site/features
-      - uses: actions/download-artifact@v4
-        with:
-          name: catalogue-preview
-          path: site/features
-      - uses: actions/download-artifact@v4
-        with:
-          name: public-catalogue-data
-          path: site/features
-      - name: Verify combined layout
-        run: |
-          test -f site/index.html
-          test -f site/features/index.html
-          test -f site/features/needs.json
-          test -f site/features/catalogue.json
-          python -c 'import json,os; d=json.load(open("site/features/catalogue.json")); assert d["source_revision"] == os.environ["GITHUB_SHA"]; assert d["schema_version"] == 1'
-          touch site/.nojekyll
-      - uses: actions/upload-artifact@v4
+          reviewed=true
+          for file in flake.lock catalogue/uv.lock nix/wasm-reference/locks/yarn.lock nix/wasm-reference/locks/yarn.json nix/compose-catalogue/locks/yarn.lock nix/compose-catalogue/locks/yarn.json; do
+            if ! git ls-files --error-unmatch "$file" >/dev/null 2>&1 || ! test -s "$file"; then reviewed=false; fi
+          done
+          for file in nix/wasm-reference/deps.json nix/compose-catalogue/deps.json; do
+            if ! python3 -c 'import json,sys; assert any(not k.startswith("!") for k in json.load(open(sys.argv[1])))' "$file"; then reviewed=false; fi
+          done
+          echo "reviewed=$reviewed" >> "$GITHUB_OUTPUT"
+      - name: Generate candidate locks only when missing
+        if: steps.lock-state.outputs.reviewed != 'true'
+        run: bash nix/update-locks.sh
+      - name: Build independent Kotlin reference in Nix sandbox
+        run: nix build .#wasm-reference --no-update-lock-file --option sandbox true --print-build-logs --out-link result-reference
+      - name: Build complete site in Nix sandbox
+        run: nix build .#site --no-update-lock-file --option sandbox true --print-build-logs --out-link result-site
+      - name: Browser smoke test using Nix-provided Playwright and browsers
+        run: nix run .#browser-smoke --no-update-lock-file -- result-site
+      - name: Save reviewed or candidate output
+        uses: actions/upload-artifact@v4
         with:
           name: combined-pages-preview
-          path: site
+          path: result-site/
           if-no-files-found: error
-      - uses: actions/upload-pages-artifact@v4
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+          include-hidden-files: true
+      - name: Preserve candidate locks for review
+        if: always() && steps.lock-state.outputs.reviewed != 'true'
+        uses: actions/upload-artifact@v4
         with:
-          path: site
+          name: nix-lock-candidates
+          path: |
+            flake.lock
+            catalogue/uv.lock
+            nix/wasm-reference/deps.json
+            nix/wasm-reference/locks/yarn.lock
+            nix/wasm-reference/locks/yarn.json
+            nix/compose-catalogue/deps.json
+            nix/compose-catalogue/locks/yarn.lock
+            nix/compose-catalogue/locks/yarn.json
+          if-no-files-found: warn
+      - name: Prepare Pages artifact
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.lock-state.outputs.reviewed == 'true'
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: result-site
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: assemble
-    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.reviewed == 'true'
+    needs: build
+    runs-on: ubuntu-24.04
     concurrency:
       group: github-pages
       cancel-in-progress: false
@@ -162,6 +78,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy combined site
+      - name: Deploy verified Nix output
         id: deployment
         uses: actions/deploy-pages@v4
