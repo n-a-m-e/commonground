@@ -5,8 +5,7 @@ nix flake lock
 git add flake.lock
 nix develop .#reference-lock-update --command bash nix/update-js-locks.sh reference
 nix develop --command bash nix/update-js-locks.sh web
-nix develop --command uv lock --project catalogue
-git add nix/wasm-reference/locks/yarn.{lock,json} nix/compose-catalogue/locks/yarn.{lock,json} catalogue/uv.lock
+git add nix/wasm-reference/locks/yarn.{lock,json} nix/compose-catalogue/locks/yarn.{lock,json}
 for pair in 'wasm-reference-deps-update:nix/wasm-reference/deps.json' 'gradle-deps-update:nix/compose-catalogue/deps.json'; do
     target="${pair%%:*}"
     lock="${pair#*:}"

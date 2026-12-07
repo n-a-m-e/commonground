@@ -9,23 +9,14 @@
     flake = false;
   };
 
-  inputs.pyproject-nix = {
-    url = "github:pyproject-nix/pyproject.nix/d43f0e74444c1f266c640fc49ce6ce6fb69d33c3";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
-  inputs.uv2nix = {
-    url = "github:pyproject-nix/uv2nix/c361746c7d630d98b972378290547c8d35542a7a";
-    inputs.pyproject-nix.follows = "pyproject-nix";
-    inputs.nixpkgs.follows = "nixpkgs";
-  };
-  inputs.pyproject-build-systems = {
-    url = "github:pyproject-nix/build-system-pkgs/bdbc5f8dd2ad6136bb2ccecb14f6ec343965b194";
-    inputs.pyproject-nix.follows = "pyproject-nix";
-    inputs.uv2nix.follows = "uv2nix";
-    inputs.nixpkgs.follows = "nixpkgs";
+  # Source only: Sphinx-Needs is not yet packaged in Nixpkgs.
+  # This upstream revision supports Nixpkgs' jsonschema-rs 0.63.2.
+  inputs.sphinx-needs-src = {
+    url = "github:useblocks/sphinx-needs/997455ebddbf07674c74b04c8e29fb6b400f1efc";
+    flake = false;
   };
 
-  outputs = { self, nixpkgs, wasm-template, pyproject-nix, uv2nix, pyproject-build-systems }: let
+  outputs = { self, nixpkgs, wasm-template, sphinx-needs-src }: let
     system = "x86_64-linux";
     pkgs = import nixpkgs { inherit system; };
     # Match the successful Pages build, not the latest Gradle major package.
@@ -55,10 +46,11 @@
       inherit sourceRevision;
     };
     sourceRevision = if self ? rev then self.rev else self.dirtyRev or "local build";
-    documentation = if builtins.pathExists ./catalogue/uv.lock then import ./nix/documentation.nix {
-      inherit pkgs sourceRevision pyproject-nix uv2nix pyproject-build-systems;
+    documentation = import ./nix/documentation.nix {
+      inherit pkgs sourceRevision;
       source = self.outPath;
-    } else throw "Missing catalogue/uv.lock; generate and review the Python lock first.";
+      sphinxNeedsSource = sphinx-needs-src.outPath;
+    };
     site = pkgs.runCommand "commonground-pages" { nativeBuildInputs = [ pkgs.python312 ]; inherit sourceRevision; } ''
       mkdir -p "$out"
       cp -r ${composeCatalogue}/gallery/. "$out/"
@@ -83,11 +75,9 @@
     };
     updateShell = g: pkgs.mkShell {
       packages = [ g pkgs.jdk17 pkgs.python312 pkgs.nodejs_24
-        (pkgs.yarn.override { nodejs = pkgs.nodejs_24; }) pkgs.binaryen pkgs.git pkgs.cacert pkgs.uv ];
+        (pkgs.yarn.override { nodejs = pkgs.nodejs_24; }) pkgs.binaryen pkgs.git pkgs.cacert ];
       WASM_TEMPLATE_SRC = wasm-template.outPath;
       YARN_LOCK_PARSER = "${pkgs.prefetch-yarn-deps}/libexec/yarnpkg-lockfile.js";
-      UV_PYTHON_DOWNLOADS = "never";
-      UV_PYTHON = "${pkgs.python312}/bin/python3";
     };
   in {
     packages.${system} = {

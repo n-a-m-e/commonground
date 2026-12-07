@@ -21,7 +21,7 @@ jobs:
         id: lock-state
         run: |
           reviewed=true
-          for file in flake.lock catalogue/uv.lock nix/wasm-reference/locks/yarn.lock nix/wasm-reference/locks/yarn.json nix/compose-catalogue/locks/yarn.lock nix/compose-catalogue/locks/yarn.json; do
+          for file in flake.lock nix/wasm-reference/locks/yarn.lock nix/wasm-reference/locks/yarn.json nix/compose-catalogue/locks/yarn.lock nix/compose-catalogue/locks/yarn.json; do
             if ! git ls-files --error-unmatch "$file" >/dev/null 2>&1 || ! test -s "$file"; then reviewed=false; fi
           done
           for file in nix/wasm-reference/deps.json nix/compose-catalogue/deps.json; do
@@ -31,6 +31,8 @@ jobs:
       - name: Generate candidate locks only when missing
         if: steps.lock-state.outputs.reviewed != 'true'
         run: bash nix/update-locks.sh
+      - name: Build documentation with native Nixpkgs Python
+        run: nix build .#documentation --no-update-lock-file --option sandbox true --print-build-logs --out-link result-docs
       - name: Build independent Kotlin reference in Nix sandbox
         run: nix build .#wasm-reference --no-update-lock-file --option sandbox true --print-build-logs --out-link result-reference
       - name: Build complete site in Nix sandbox
@@ -51,7 +53,6 @@ jobs:
           name: nix-lock-candidates
           path: |
             flake.lock
-            catalogue/uv.lock
             nix/wasm-reference/deps.json
             nix/wasm-reference/locks/yarn.lock
             nix/wasm-reference/locks/yarn.json
