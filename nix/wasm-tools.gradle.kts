@@ -21,9 +21,11 @@ if (cgBinaryen != null) {
         }
     }
 }
-if (System.getenv("CG_OFFLINE_MIRROR") != null) {
+val cgOfflineNpm = System.getenv("CG_OFFLINE_NPM") != null
+if (System.getenv("CG_OFFLINE_MIRROR") != null || cgOfflineNpm) {
     tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinNpmInstallTask>().configureEach {
-        args.addAll(listOf("--offline", "--frozen-lockfile"))
+        if (cgOfflineNpm) args.addAll(listOf("--offline", "--ignore-scripts", "--no-audit", "--no-fund"))
+        else args.addAll(listOf("--offline", "--frozen-lockfile"))
     }
     // Fail rather than accidentally reintroducing the separate Webpack/Karma toolchain.
     allprojects {

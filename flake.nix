@@ -25,6 +25,17 @@
       inherit gradle nodejs yarn;
       src = wasm-template.outPath;
     };
+    wasmReferenceNpm = pkgs.callPackage ./nix/wasm-build.nix {
+      inherit gradle nodejs yarn;
+      src = wasm-template.outPath;
+      reference = true;
+      depsFile = ./nix/wasm-reference/npm/deps.json;
+      lockDir = ./nix/wasm-reference/npm;
+      npmLock = ./nix/wasm-reference/npm/package-lock.json;
+      npmCache = pkgs.callPackage ./nix/npm-cache.nix {
+        lock = ./nix/wasm-reference/npm/package-lock.json;
+      };
+    };
     # Only the files used by a component affect its Nix store path.
     catalogueFiles = pkgs.lib.fileset.unions [
       ./catalogue
@@ -124,6 +135,8 @@
       browser-smoke = browserSmoke;
       compose-catalogue = composeCatalogue;
       wasm-reference = wasmReference;
+      wasm-reference-npm = wasmReferenceNpm;
+      wasm-reference-npm-deps-update = wasmReferenceNpm.mitmCache.updateScript;
       wasm-reference-deps-update = wasmReference.mitmCache.updateScript;
       gradle-deps-update = composeCatalogue.mitmCache.updateScript;
     };

@@ -1,27 +1,41 @@
-name: Yarn-free Kotlin reference experiment
+name: Yarn-free Kotlin sandbox experiment
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'nix/npm-experiment.sh'
+      - 'nix/npm-cache.nix'
+      - 'nix/wasm-reference/npm/**'
       - '.github/workflows/npm-experiment.yml'
 permissions:
   contents: read
+  actions: read
 jobs:
   npm-reference:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
-      - name: Test Kotlin native NPM with default Nixpkgs toolchain
-        run: nix develop .#npm-experiment --no-update-lock-file --command bash nix/npm-experiment.sh
+      - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
+        with:
+          version: v3.1.0
+          upstream-cache-filter: true
+      - name: Record Gradle dependencies for npm-only reference
+        run: |
+          nix build .#wasm-reference-npm-deps-update --no-update-lock-file --out-link result-updater
+          USE_BWRAP=0 ./result-updater
+          python3 -c 'import json; d=json.load(open("nix/wasm-reference/npm/deps.json")); assert any(not k.startswith("!") for k in d); assert "registry.npmjs.org" not in json.dumps(d) and "registry.yarnpkg.com" not in json.dumps(d)'
+          git add nix/wasm-reference/npm/deps.json
+      - name: Verify Yarn-free reference in a clean Nix sandbox
+        run: nix build .#wasm-reference-npm --no-update-lock-file --option sandbox true --print-build-logs --out-link result-npm-reference
+      - name: Verify actual browser startup
+        run: nix run .#browser-smoke --no-update-lock-file -- result-npm-reference
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: npm-reference-candidate
-          path: npm-experiment-results/
-          if-no-files-found: warn
+          name: npm-sandbox-lock-candidate
+          path: nix/wasm-reference/npm/
+          if-no-files-found: error
