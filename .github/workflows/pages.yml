@@ -43,19 +43,11 @@ jobs:
           version: v3.1.0
           upstream-cache-filter: true
           read-only: ${{ github.event_name == 'pull_request' }}
-      - name: Refresh Gradle locks for serialization migration or explicit maintenance
+      - name: Refresh Gradle locks only on explicit maintenance dispatch
         id: refresh
-        if: (github.event_name == 'workflow_dispatch' && inputs.refresh_gradle_locks) || (github.event_name == 'push' && github.ref == 'refs/heads/main')
+        if: github.event_name == 'workflow_dispatch' && inputs.refresh_gradle_locks
         run: |
-          # Only record during the serialization migration if the reviewed web lock lacks the new library.
-          # Ordinary builds never re-record the Maven graph.
-          if [[ "${{ inputs.refresh_gradle_locks }}" == true ]]; then
-            bash nix/update-locks.sh --gradle-only
-          elif ! grep -q 'kotlinx-serialization-json-wasm-js' nix/compose-catalogue/deps.json; then
-            nix build .#gradle-deps-update --no-update-lock-file --out-link result-updater
-            USE_BWRAP=0 ./result-updater
-            git add nix/compose-catalogue/deps.json
-          fi
+          bash nix/update-locks.sh --gradle-only
           changed=false
           if ! git diff --cached --quiet -- nix/wasm-reference/deps.json nix/compose-catalogue/deps.json; then changed=true; fi
           echo "changed=$changed" >> "$GITHUB_OUTPUT"

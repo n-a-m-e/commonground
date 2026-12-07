@@ -22,17 +22,13 @@ jobs:
         with:
           version: v3.1.0
           upstream-cache-filter: true
-      - name: Generate actual CommonGround NPM lock and native cache hash
+      - name: Require committed CommonGround NPM lock and native cache hash
         run: |
-          nix develop .#npm-experiment --no-update-lock-file --command bash nix/update-npm-lock.sh web
-          git add nix/compose-catalogue/npm/package-lock.json nix/compose-catalogue/npm/cache.hash
-      - name: Verify CommonGround NPM sandbox when serialization Maven lock is committed
-        if: hashFiles('nix/compose-catalogue/npm/package-lock.json') != ''
+          git ls-files --error-unmatch nix/compose-catalogue/npm/package-lock.json nix/compose-catalogue/npm/cache.hash
+          test -s nix/compose-catalogue/npm/package-lock.json
+          test -s nix/compose-catalogue/npm/cache.hash
+      - name: Verify CommonGround NPM sandbox using committed locks
         run: |
-          if ! grep -q 'kotlinx-serialization-json-wasm-js' nix/compose-catalogue/deps.json; then
-            echo "Serialization Maven lock is not committed yet; preserve NPM candidates for review."
-            exit 0
-          fi
           nix build .#web-npm --no-update-lock-file --option sandbox true --print-build-logs --out-link result-npm-web
           nix build .#catalogue-json --no-update-lock-file --out-link result-json
           mkdir -p npm-site/features
