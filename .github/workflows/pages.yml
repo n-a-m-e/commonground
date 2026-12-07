@@ -23,11 +23,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
           persist-credentials: false
       - name: Require committed dependency locks
         run: |
-          for file in flake.lock nix/wasm-reference/npm/package-lock.json nix/wasm-reference/npm/cache.hash nix/compose-catalogue/locks/yarn.lock nix/compose-catalogue/locks/yarn.json; do
+          for file in flake.lock nix/wasm-reference/npm/package-lock.json nix/wasm-reference/npm/cache.hash nix/compose-catalogue/npm/package-lock.json nix/compose-catalogue/npm/cache.hash; do
             git ls-files --error-unmatch "$file" >/dev/null
             test -s "$file"
           done
@@ -59,23 +58,6 @@ jobs:
           path: |
             nix/wasm-reference/deps.json
             nix/compose-catalogue/deps.json
-      - name: Determine whether reference inputs changed
-        id: reference
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-          EVENT: ${{ github.event_name }}
-        run: |
-          if [[ "$EVENT" == workflow_dispatch ]] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
-            echo "required=true" >> "$GITHUB_OUTPUT"
-          elif ! git diff --quiet "$BASE_SHA" HEAD -- flake.nix flake.lock nix/wasm-reference nix/wasm-build.nix nix/wasm-tools.gradle.kts nix/update-js-locks.sh nix/update-npm-lock.sh nix/yarn-lock-to-json.cjs nix/update-locks.sh .github/workflows/pages.yml; then
-            echo "required=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "required=false" >> "$GITHUB_OUTPUT"
-          fi
-      - name: Validate native flake checks
-        run: |
-          nix flake check --no-build --no-update-lock-file
-          nix build .#checks.x86_64-linux.dependency-locks .#checks.x86_64-linux.catalogue --no-update-lock-file --option sandbox true
       - name: Start build performance report
         run: |
           {
@@ -87,14 +69,14 @@ jobs:
             echo "| Stage | Plan seconds | Build seconds | Output store path |"
             echo "|---|---:|---:|---|"
           } >> "$GITHUB_STEP_SUMMARY"
-      - name: Build independent Kotlin reference when inputs change
-        if: steps.reference.outputs.required == 'true'
-        run: bash nix/ci-timed-build.sh reference .#wasm-reference result-reference
-      - name: Build documentation in Nix sandbox
-        run: bash nix/ci-timed-build.sh documentation .#documentation result-docs
+      - name: Run all native flake checks (Nix decides what to rebuild)
+        run: |
+          start=$(date +%s)
+          nix flake check --no-update-lock-file --option sandbox true --print-build-logs
+          echo "| All flake checks | — | $(( $(date +%s) - start )) | — |" >> "$GITHUB_STEP_SUMMARY"
       - name: Check review dates outside cached derivations
         run: nix run .#review-dates --no-update-lock-file
-      - name: Build complete site in Nix sandbox
+      - name: Materialize checked site
         run: bash nix/ci-timed-build.sh site .#site result-site
       - name: Measure same-runner warm build
         run: |

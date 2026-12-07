@@ -29,7 +29,7 @@ export GRADLE_USER_HOME="$work/gradle-home"
 export CG_NODE="$(command -v node)" CG_BINARYEN="$(command -v wasm-opt)"
 export npm_config_cache="$work/npm-cache"
 export npm_config_audit=false npm_config_fund=false npm_config_ignore_scripts=true npm_config_update_notifier=false
-unset CG_YARN CG_OFFLINE_MIRROR CG_OFFLINE_NPM
+unset CG_OFFLINE_NPM
 gradle --no-daemon --no-configuration-cache --stacktrace :kotlinWasmStorePackageLock
 test -s kotlin-js-store/wasm/package-lock.json
 cp kotlin-js-store/wasm/package-lock.json "$dest/package-lock.json"

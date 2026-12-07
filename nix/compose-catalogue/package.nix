@@ -2,5 +2,5 @@
 callPackage ../wasm-build.nix {
   inherit src;
   depsFile = ./deps.json;
-  lockDir = ./locks;
+  lockDir = ./npm;
 }

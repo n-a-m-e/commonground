@@ -20,23 +20,9 @@
     system = "x86_64-linux";
     pkgs = import nixpkgs { inherit system; };
     # Use the pinned Nixpkgs defaults: Gradle 8.14.8, JDK 21, Node 24.
-    inherit (pkgs) gradle nodejs yarn binaryen jdk;
+    inherit (pkgs) gradle nodejs binaryen jdk;
     wasmReference = pkgs.callPackage ./nix/wasm-reference/package.nix {
       src = wasm-template.outPath;
-    };
-    webNpmDir = ./nix/compose-catalogue/npm;
-    webNpmReady = builtins.pathExists (webNpmDir + "/package-lock.json")
-      && builtins.pathExists (webNpmDir + "/cache.hash");
-    webNpm = pkgs.callPackage ./nix/wasm-build.nix {
-      src = webSource;
-      depsFile = ./nix/compose-catalogue/deps.json;
-      lockDir = webNpmDir;
-      npmLock = webNpmDir + "/package-lock.json";
-      npmCache = pkgs.fetchNpmDeps {
-        src = webNpmDir;
-        hash = pkgs.lib.removeSuffix "\n" (builtins.readFile (webNpmDir + "/cache.hash"));
-        fetcherVersion = 1;
-      };
     };
     # Only the files used by a component affect its Nix store path.
     catalogueFiles = pkgs.lib.fileset.unions [
@@ -79,11 +65,12 @@
       python ${./catalogue-tools/generate_catalogue.py} ${documentation}/needs.json "$out/catalogue.json"
     '';
     lockCheck = pkgs.runCommand "commonground-lock-check" {
-      nativeBuildInputs = [ pkgs.python312 nodejs ];
+      nativeBuildInputs = [ pkgs.python312 ];
     } ''
-      dir=${./nix/compose-catalogue/locks}
-      node ${./nix/yarn-lock-to-json.cjs} ${pkgs.prefetch-yarn-deps}/libexec/yarnpkg-lockfile.js "$dir/yarn.lock" | cmp - "$dir/yarn.json"
-      python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["lockfileVersion"] == 3; assert all(p.get("integrity","").startswith(("sha512-","sha256-")) and p["resolved"].startswith("https://registry.npmjs.org/") for p in d["packages"].values() if "resolved" in p and not p.get("link",False))' ${./nix/wasm-reference/npm/package-lock.json}
+      for dir in ${./nix/wasm-reference/npm} ${./nix/compose-catalogue/npm}; do
+        python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["lockfileVersion"] == 3; assert all(p.get("integrity","").startswith(("sha512-","sha256-")) and p["resolved"].startswith("https://registry.npmjs.org/") for p in d["packages"].values() if "resolved" in p and not p.get("link",False))' "$dir/package-lock.json"
+        grep -Eq '^sha256-[A-Za-z0-9+/]{43}=$' "$dir/cache.hash"
+      done
       python -c 'import json,sys; [(_ for _ in ()).throw(ValueError(p)) for p in sys.argv[1:] if not any(not k.startswith("!") for k in json.load(open(p)))]' ${./nix/wasm-reference/deps.json} ${./nix/compose-catalogue/deps.json}
       touch "$out"
     '';
@@ -122,9 +109,8 @@
       '';
     };
     updateShell = pkgs.mkShell {
-      packages = [ gradle jdk pkgs.python312 nodejs yarn binaryen pkgs.git pkgs.cacert ];
+      packages = [ gradle jdk pkgs.python312 nodejs binaryen pkgs.git pkgs.cacert ];
       WASM_TEMPLATE_SRC = wasm-template.outPath;
-      YARN_LOCK_PARSER = "${pkgs.prefetch-yarn-deps}/libexec/yarnpkg-lockfile.js";
     };
   in {
     packages.${system} = {
@@ -139,15 +125,9 @@
       wasm-reference = wasmReference;
       wasm-reference-deps-update = wasmReference.mitmCache.updateScript;
       gradle-deps-update = composeCatalogue.mitmCache.updateScript;
-    } // pkgs.lib.optionalAttrs webNpmReady {
-      web-npm = webNpm;
     };
     devShells.${system} = {
       default = updateShell;
-      npm-experiment = pkgs.mkShell {
-        packages = [ gradle jdk pkgs.python312 nodejs binaryen pkgs.git pkgs.cacert ];
-        WASM_TEMPLATE_SRC = wasm-template.outPath;
-      };
     };
     checks.${system} = {
       catalogue = catalogueJson;

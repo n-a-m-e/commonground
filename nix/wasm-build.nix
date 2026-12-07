@@ -1,28 +1,21 @@
-# Shared native Kotlin/Wasm packaging. Pkl's Gradle recorder is retained.
-{ lib, stdenvNoCC, fetchurl, linkFarm, gradle, jdk, python312, nodejs,
-  yarn, binaryen, src, depsFile, lockDir, reference ? false,
-  npmLock ? null, npmCache ? null }:
+# Native Nixpkgs Gradle and NPM dependency caches for both Kotlin/Wasm builds.
+{ lib, stdenvNoCC, fetchNpmDeps, gradle, jdk, python312, nodejs,
+  binaryen, src, depsFile, lockDir, reference ? false }:
 let
-  useNpm = npmLock != null;
-  ready = if useNpm then npmCache != null else builtins.pathExists (lockDir + "/yarn.lock") && builtins.pathExists (lockDir + "/yarn.json");
-  lockName = if useNpm then "package-lock.json" else "yarn.lock";
-  reviewedLock = if useNpm then npmLock else lockDir + "/yarn.lock";
-  entries = if ready && !useNpm then lib.importJSON (lockDir + "/yarn.json") else [];
-  mirror = linkFarm "commonground-native-yarn-mirror" (map (entry: {
-    inherit (entry) name;
-    path = fetchurl {
-      name = "yarn-package.tgz";
-      inherit (entry) url hash;
-    };
-  }) entries);
+  npmLock = lockDir + "/package-lock.json";
+  npmCache = fetchNpmDeps {
+    src = lockDir;
+    hash = lib.removeSuffix "\n" (builtins.readFile (lockDir + "/cache.hash"));
+    fetcherVersion = 1;
+  };
   dist = (lib.optionalString reference "webApp/") + "build/dist/wasmJs/productionExecutable";
   module = if reference then "reference" else "commonground";
   task = if reference then ":webApp:wasmJsBrowserDistribution" else "wasmJsBrowserDistribution";
 in stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = if reference && useNpm then "commonground-wasm-reference-npm" else if reference then "commonground-wasm-reference" else "commonground-compose-catalogue";
+  pname = if reference then "commonground-wasm-reference-npm" else "commonground-compose-catalogue";
   version = "0.1.0";
   inherit src;
-  nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ] ++ lib.optional (!useNpm) yarn;
+  nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ];
   mitmCache = gradle.fetchDeps { pkg = finalAttrs.finalPackage; data = depsFile; };
   gradleBuildTask = task;
   gradleUpdateTask = task;
@@ -37,19 +30,18 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
     python3 ${./wasm-reference/web-only.py}
   '' + ''
     cat ${./wasm-tools.gradle.kts} >> build.gradle.kts
-  '' + lib.optionalString useNpm ''
+  '' + ''
     printf '\n%s\n' 'kotlin.js.yarn=false' >> gradle.properties
-  '' + lib.optionalString ready ''
+  '' + ''
     mkdir -p kotlin-js-store/wasm
-    cp ${reviewedLock} kotlin-js-store/wasm/${lockName}
-    chmod u+w kotlin-js-store/wasm/${lockName}
+    cp ${npmLock} kotlin-js-store/wasm/package-lock.json
+    chmod u+w kotlin-js-store/wasm/package-lock.json
   '';
-  preBuild = if ready then (''
+  preBuild = ''
     export CG_NODE="${nodejs}/bin/node"
     "$CG_NODE" --version
     export CG_BINARYEN="${binaryen}/bin/wasm-opt"
     "$CG_BINARYEN" --version
-  '' + (if useNpm then ''
     export CG_OFFLINE_NPM=1
     export npm_config_cache="$(mktemp -d)"
     cp -r ${npmCache}/. "$npm_config_cache/"
@@ -60,24 +52,13 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
     if command -v yarn >/dev/null; then
       echo "Unexpected Yarn in npm-only environment" >&2; exit 1
     fi
-  '' else ''
-    export CG_YARN="${yarn}/bin/yarn"
-    export CG_OFFLINE_MIRROR="${mirror}"
-    export YARN_YARN_OFFLINE_MIRROR="$CG_OFFLINE_MIRROR"
-    export YARN_YARN_OFFLINE_MIRROR_PRUNING=false
-    export YARN_CACHE_FOLDER="$(mktemp -d)"
-    export YARN_IGNORE_SCRIPTS=true
-  '') + ''
     if [ "''${IN_GRADLE_UPDATE_DEPS:-0}" != 1 ]; then
       python3 -c 'import json,sys; assert any(not k.startswith("!") for k in json.load(open(sys.argv[1]))), "Gradle dependency lock not recorded"' "${depsFile}"
     fi
-  '') else ''
-    echo "Missing reviewed JS locks. Run the lock-update procedure first." >&2
-    exit 1
   '';
   installPhase = ''
     runHook preInstall
-    cmp kotlin-js-store/wasm/${lockName} "${if ready then reviewedLock else depsFile}"
+    cmp kotlin-js-store/wasm/package-lock.json "${npmLock}"
     test -s ${dist}/index.html
     test -s ${dist}/${module}.mjs
     test -s ${dist}/importmap-loader.js
