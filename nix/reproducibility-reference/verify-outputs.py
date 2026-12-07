@@ -83,7 +83,13 @@ if not passed:
     # A diagnostic failure cannot override the failed verification gate.
     try:
         result = subprocess.run(
-            ["diffoscope", "--html", str(args.report), "--", str(args.a / "output"), str(args.b / "output")],
+            [
+                "nix", "shell", "--no-update-lock-file",
+                "--inputs-from", "path:" + str(args.locks.resolve()),
+                "nixpkgs#diffoscopeMinimal", "--command", "diffoscope",
+                "--html", str(args.report), "--",
+                str(args.a / "output"), str(args.b / "output"),
+            ],
             timeout=300, check=False
         )
         receipt["diffoscope_exit_code"] = result.returncode
