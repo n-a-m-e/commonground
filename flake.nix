@@ -172,13 +172,15 @@
       wasm-reference = wasmReference;
       site = site;
     };
-    apps.${system}.review-dates = {
-      type = "app";
-      program = "${reviewDates}/bin/commonground-review-dates";
-    };
-    apps.${system}.browser-smoke = {
-      type = "app";
-      program = "${browserSmoke}/bin/commonground-browser-smoke";
+    apps.${system} = {
+      review-dates = {
+        type = "app";
+        program = "${reviewDates}/bin/commonground-review-dates";
+      };
+      browser-smoke = {
+        type = "app";
+        program = "${browserSmoke}/bin/commonground-browser-smoke";
+      };
     };
   };
 }
