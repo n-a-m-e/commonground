@@ -14,10 +14,24 @@ for (const cache of caches) {
     for (const [key, pkg] of Object.entries(parsed.object)) {
         if (/@(?:file|link):/.test(key)) continue;
         const resolved = pkg.resolved;
-        if (!resolved || !resolved.startsWith("https://") || !url.parse(resolved).pathname.endsWith(".tgz")) {
-            throw Error("Unsupported non-tarball Yarn dependency: " + key);
+        // Nixpkgs fetchYarnDeps supports commit-pinned GitHub codeload URLs
+        // (see its tests/github.lock). Yarn's hosted-git resolver treats
+        // them as tarballs; both tools use the commit basename as the filename.
+        const githubCommit = typeof resolved === "string" &&
+            /^https:\/\/codeload\.github\.com\/[^/]+\/[^/]+\/tar\.gz\/[a-f0-9]{40}$/i.test(resolved);
+        const registryTarball = typeof resolved === "string" &&
+            resolved.startsWith("https://") && url.parse(resolved).pathname.endsWith(".tgz");
+        if (!githubCommit && !registryTarball) {
+            throw Error("Unsupported Yarn dependency: " + key + " resolved=" + resolved);
         }
-        if (!pkg.integrity && !/#[a-f0-9]{40}$/i.test(resolved)) throw Error("Missing package integrity: " + key);
+        if (githubCommit && pkg.integrity) {
+            throw Error("GitHub archive has a byte-integrity constraint incompatible with Nixpkgs repacking: " + key);
+        }
+        if (!githubCommit && !pkg.integrity && !/#[a-f0-9]{40}$/i.test(resolved)) {
+            throw Error("Missing package integrity: " + key);
+        }
+        // For codeload, the immutable Git revision and recursive fetchYarnDeps
+        // cache hash are the integrity constraints. Never remove lock checksums.
         const sourceUrl = resolved.split("#")[0];
         const pathname = url.parse(sourceUrl).pathname;
         const match = pathname.match(/\/(?:(@[^/]+)(?:\/|%2f))?[^/]+\/(?:-|_attachments)\/(?:@[^/]+\/)?([^/]+)$/);
