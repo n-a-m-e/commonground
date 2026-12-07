@@ -34,7 +34,18 @@ jobs:
           assert pkgs["rev"]=="300bae71132bafa9129482de1f63f66e7dd22543"
           assert pkgs["narHash"]=="sha256-OpLVlkJV/8YnjmtCma/727gBIw5EmNN7u3D4qMzB45c="
           assert fixture["rev"]=="7218ea9ffdf675f3bd331986421fbafae29b54ef"
-          assert fixture["narHash"].startswith("sha256-")
+          assert fixture["narHash"]=="sha256-WpTKyfzx1e+dc8oPF3QL+7wvChLu/iiHt1ZqwFmFAAc="
+          PY
+          # Nix may evaluate a lazily fetched tree before its physical store
+          # path exists. The native updater bind-mounts the Nixpkgs source.
+          nix flake archive --json --no-update-lock-file "path:$PWD" > "$RUNNER_TEMP/reference-inputs.json"
+          python3 - <<'PY'
+          import json, pathlib
+          d=json.load(open(__import__("os").environ["RUNNER_TEMP"]+"/reference-inputs.json"))
+          for name in ("nixpkgs","fixture-source"):
+              p=pathlib.Path(d["inputs"][name]["path"])
+              print(f"{name}: {p}")
+              assert p.is_dir(), f"Input not materialized: {p}"
           PY
           nix build "path:$PWD#update-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
           # The native updater's bubblewrap is for home isolation during
@@ -68,6 +79,17 @@ jobs:
           set -euo pipefail
           cp deps.json "$RUNNER_TEMP/first-deps.json"
           cp flake.lock "$RUNNER_TEMP/first-flake.lock"
+          # Nix may evaluate a lazily fetched tree before its physical store
+          # path exists. The native updater bind-mounts the Nixpkgs source.
+          nix flake archive --json --no-update-lock-file "path:$PWD" > "$RUNNER_TEMP/reference-inputs.json"
+          python3 - <<'PY'
+          import json, pathlib
+          d=json.load(open(__import__("os").environ["RUNNER_TEMP"]+"/reference-inputs.json"))
+          for name in ("nixpkgs","fixture-source"):
+              p=pathlib.Path(d["inputs"][name]["path"])
+              print(f"{name}: {p}")
+              assert p.is_dir(), f"Input not materialized: {p}"
+          PY
           nix build "path:$PWD#update-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           "$RUNNER_TEMP/gradle-updater"
