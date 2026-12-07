@@ -35,7 +35,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   # The empty bootstrap manifest is only usable to generate a real lock.
   # No normal artifact may be built from an unpopulated lock.
-  preBuild = ''
+  preBuild = (builtins.readFile ../wasm-proxy.sh) + ''
     if [ "${"$"}{IN_GRADLE_UPDATE_DEPS:-0}" != 1 ]; then
       python3 -c 'import json; d=json.load(open("nix/compose-catalogue/deps.json")); assert any(not k.startswith("!") for k in d), "Dependency lock not recorded"'
     fi

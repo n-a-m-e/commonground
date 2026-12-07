@@ -23,7 +23,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     "-Dorg.gradle.java.home=${jdk17}"
   ];
 
-  preBuild = ''
+  preBuild = (builtins.readFile ../wasm-proxy.sh) + ''
     if [ "''${IN_GRADLE_UPDATE_DEPS:-0}" != 1 ]; then
       python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert any(not k.startswith("!") for k in d), "Reference dependency lock not recorded"' "${./deps.json}"
     fi
