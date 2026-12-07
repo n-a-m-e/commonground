@@ -1,0 +1,186 @@
+{
+  "schemas": [
+    {
+      "id": "delivered-features-reviewed",
+      "select": {
+        "properties": {
+          "type": {
+            "const": "feature"
+          },
+          "delivery": {
+            "enum": [
+              "Tested",
+              "Released"
+            ]
+          }
+        }
+      },
+      "validate": {
+        "local": {
+          "properties": {
+            "review_state": {
+              "const": "Reviewed"
+            }
+          },
+          "required": [
+            "review_state"
+          ]
+        }
+      }
+    },
+    {
+      "id": "goal-id-prefix",
+      "select": {
+        "properties": {
+          "type": {
+            "const": "goal"
+          }
+        }
+      },
+      "validate": {
+        "local": {
+          "properties": {
+            "id": {
+              "pattern": "^G_[A-Z0-9_]+$"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    },
+    {
+      "id": "feature-id-prefix",
+      "select": {
+        "properties": {
+          "type": {
+            "const": "feature"
+          }
+        }
+      },
+      "validate": {
+        "local": {
+          "properties": {
+            "id": {
+              "pattern": "^F_[A-Z0-9_]+$"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    },
+    {
+      "id": "component-id-prefix",
+      "select": {
+        "properties": {
+          "type": {
+            "const": "component"
+          }
+        }
+      },
+      "validate": {
+        "local": {
+          "properties": {
+            "id": {
+              "pattern": "^C_[A-Z0-9_]+$"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    },
+    {
+      "id": "comparison-id-prefix",
+      "select": {
+        "properties": {
+          "type": {
+            "const": "comparison"
+          }
+        }
+      },
+      "validate": {
+        "local": {
+          "properties": {
+            "id": {
+              "pattern": "^CMP_[A-Z0-9_]+$"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    },
+    {
+      "id": "requirement-id-prefix",
+      "select": {
+        "properties": {
+          "type": {
+            "const": "requirement"
+          }
+        }
+      },
+      "validate": {
+        "local": {
+          "properties": {
+            "id": {
+              "pattern": "^R_[A-Z0-9_]+$"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    },
+    {
+      "id": "decision-id-prefix",
+      "select": {
+        "properties": {
+          "type": {
+            "const": "decision"
+          }
+        }
+      },
+      "validate": {
+        "local": {
+          "properties": {
+            "id": {
+              "pattern": "^D_[A-Z0-9_]+$"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    },
+    {
+      "id": "testcase-id-prefix",
+      "select": {
+        "properties": {
+          "type": {
+            "const": "testcase"
+          }
+        }
+      },
+      "validate": {
+        "local": {
+          "properties": {
+            "id": {
+              "pattern": "^T_[A-Z0-9_]+$"
+            }
+          },
+          "required": [
+            "id"
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,182 @@
+"$schema" = "https://ubcode.useblocks.com/ubproject.schema.json"
+
+[needs]
+id_required = true
+id_regex = "^(G|F|C|CMP|R|D|T)_[A-Z0-9_]+$"
+title_optional = false
+build_json = true
+reproducible_json = true
+json_remove_defaults = false
+table_style = "datatables"
+table_page_size = 25
+schema_validation_enabled = true
+schema_definitions_from_json = "schemas.json"
+
+# All fields and relationships are declared once, with type-specific constraints.
+
+[needs.fields.beneficiary]
+nullable = true
+schema.type = "string"
+
+[needs.fields.delivery]
+nullable = true
+schema.type = "string"
+
+[needs.fields.summary]
+nullable = true
+schema.type = "string"
+
+[needs.fields.approach]
+nullable = true
+schema.type = "string"
+
+[needs.fields.tracking]
+nullable = true
+schema.type = "string"
+
+[needs.fields.reviewed_on]
+nullable = false
+schema.type = "string"
+schema.pattern = '^\d{4}-\d{2}-\d{2}$'
+
+[needs.fields.review_state]
+nullable = false
+schema.type = "string"
+schema.enum = ["Seeded", "Needs review", "Reviewed"]
+
+[needs.fields.source_url]
+nullable = true
+schema.type = "string"
+
+[needs.types.goal]
+title = "Goal"
+prefix = "G_"
+color = "#DDE8EA"
+style = "node"
+
+[needs.types.feature]
+title = "Feature"
+prefix = "F_"
+color = "#DDE8EA"
+style = "node"
+
+[needs.types.component]
+title = "Component"
+prefix = "C_"
+color = "#DDE8EA"
+style = "node"
+
+[needs.types.comparison]
+title = "Comparison"
+prefix = "CMP_"
+color = "#DDE8EA"
+style = "node"
+
+[needs.types.requirement]
+title = "Requirement"
+prefix = "R_"
+color = "#DDE8EA"
+style = "node"
+
+[needs.types.decision]
+title = "Decision"
+prefix = "D_"
+color = "#DDE8EA"
+style = "node"
+
+[needs.types.testcase]
+title = "Test"
+prefix = "T_"
+color = "#DDE8EA"
+style = "node"
+
+[needs.types.feature.fields.summary]
+nullable = false
+schema.minLength = 1
+
+[needs.types.feature.fields.approach]
+nullable = false
+schema.minLength = 1
+
+[needs.types.feature.fields.tracking]
+nullable = false
+schema.pattern = '^COM-\d+(,\s*COM-\d+)*$'
+
+[needs.types.feature.fields.beneficiary]
+nullable = false
+schema.enum = ["User", "Operator", "Both"]
+
+[needs.types.feature.fields.status]
+nullable = false
+schema.enum = ["Proposed", "Research", "Agreed", "Superseded"]
+
+[needs.types.feature.fields.delivery]
+nullable = false
+schema.enum = ["Planned", "In progress", "Prototype", "Implemented", "Tested", "Released", "Retired"]
+
+[needs.types.comparison.fields.source_url]
+nullable = false
+schema.pattern = "^https://"
+
+[needs.links.goals]
+outgoing = "Contributes to"
+incoming = "Supported by"
+target_types = ["goal"]
+allow_dead_links = false
+
+[needs.links.uses]
+outgoing = "Uses"
+incoming = "Used by"
+target_types = ["component"]
+allow_dead_links = false
+
+[needs.links.depends_on]
+outgoing = "Depends on"
+incoming = "Required by"
+target_types = ["feature","component"]
+allow_dead_links = false
+
+[needs.links.compared_with]
+outgoing = "Compared with"
+incoming = "Comparison for"
+target_types = ["comparison"]
+allow_dead_links = false
+
+[needs.links.requires]
+outgoing = "Requires"
+incoming = "Required by"
+target_types = ["requirement"]
+allow_dead_links = false
+
+[needs.links.belongs_to]
+outgoing = "Belongs to"
+incoming = "Requirements"
+target_types = ["feature"]
+allow_dead_links = false
+
+[needs.links.affects]
+outgoing = "Affects"
+incoming = "Affected by"
+target_types = ["feature","component","requirement"]
+allow_dead_links = false
+
+[needs.links.verifies]
+outgoing = "Verifies"
+incoming = "Verified by"
+target_types = ["requirement"]
+allow_dead_links = false
+
+[needs.links.supersedes]
+outgoing = "Supersedes"
+incoming = "Superseded by"
+target_types = ["feature","decision"]
+allow_dead_links = false
+
+[needs.types.feature.links.goals]
+schema.minItems = 1
+
+[needs.types.feature.links.uses]
+schema.minItems = 1
+
+[needs.types.feature.links.compared_with]
+schema.minItems = 1

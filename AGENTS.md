@@ -19,3 +19,5 @@
 - Native Nixpkgs fetchNpmDeps is the approved JavaScript cache after successful sandbox and browser tests. Reference uses only NPM, not Yarn or a custom cache implementation. CommonGround NPM migration must use its actual reviewed workspace lock and native cache hash, not copy reference workspace metadata. Keep existing web build until candidate sandbox and browser validation passes.
 
 - Both Kotlin/Wasm builds use only native fetchNpmDeps and gradle.fetchDeps. Do not reintroduce alternative package managers. Run all native flake checks in CI; Nix and Hestia decide whether outputs require rebuilding. Keep browser smoke, time-dependent review checks and reviewed-lock deployment gates.
+
+- Define catalogue types, fields and links in catalogue/ubproject.toml, and complex schema rules in catalogue/schemas.json. Run native positive/negative schema fixtures before removing independent structural or validation safeguards. Keep a stable public JSON allowlist. Prefer an independent upstream Compose reference over an unverified local miniature.

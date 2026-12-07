@@ -1,0 +1,55 @@
+"""Exercise the production Sphinx schema directly, independently of Python validators."""
+import pathlib
+import shutil
+import subprocess
+import sys
+import tempfile
+
+catalogue = pathlib.Path(sys.argv[1]).resolve()
+fence = "`" * 3
+def record(kind, title, ident, **fields):
+    values = {"id": ident, "reviewed_on": "2026-01-01", "review_state": "Reviewed", **fields}
+    return f"{fence}{{{kind}}} {title}\n" + "".join(f":{k}: {v}\n" for k, v in values.items()) + f"\nExample record.\n{fence}\n\n"
+
+feature = record("feature", "Example feature", "F_TEST", summary="Summary",
+                 approach="Approach", tracking="COM-1", beneficiary="Both", status="Agreed",
+                 delivery="Planned", goals="G_TEST", uses="C_TEST", compared_with="CMP_TEST")
+valid = "# Schema fixture\n\n" + record("goal", "Goal", "G_TEST") + record("component", "Component", "C_TEST") + record("comparison", "Comparison", "CMP_TEST", source_url="https://example.org") + feature
+# Each mutation must cause a real schema or directive diagnostic, not an unrelated setup failure.
+cases = [
+    ("valid", valid, None),
+    ("missing-summary", valid.replace(":summary: Summary\n", ""), ("summary",)),
+    ("missing-goal", valid.replace(":goals: G_TEST\n", ""), ("goals",)),
+    ("wrong-target-type", valid.replace(":goals: G_TEST", ":goals: C_TEST"), ("goals", "C_TEST")),
+    ("unknown-target", valid.replace(":goals: G_TEST", ":goals: G_MISSING"), ("G_MISSING",)),
+    ("invalid-beneficiary", valid.replace(":beneficiary: Both", ":beneficiary: Invalid"), ("beneficiary",)),
+    ("invalid-status", valid.replace(":status: Agreed", ":status: Invalid"), ("status",)),
+    ("invalid-delivery", valid.replace(":delivery: Planned", ":delivery: Invalid"), ("delivery",)),
+    ("invalid-tracking", valid.replace(":tracking: COM-1", ":tracking: INVALID"), ("tracking",)),
+    ("invalid-review", valid.replace(":review_state: Reviewed", ":review_state: Invalid"), ("review_state",)),
+    ("unreviewed-release", valid.replace(feature, feature.replace(":delivery: Planned", ":delivery: Released").replace(":review_state: Reviewed", ":review_state: Seeded")), ("review_state",)),
+    ("invalid-date-format", valid.replace("2026-01-01", "not-a-date"), ("reviewed_on",)),
+    ("invalid-comparison-url", valid.replace("https://example.org", "http://example.org"), ("source_url",)),
+    ("wrong-id-prefix", valid.replace(":id: F_TEST", ":id: G_FEATURE"), ("G_FEATURE",)),
+    ("duplicate-id", valid + feature, ("F_TEST",)),
+]
+with tempfile.TemporaryDirectory() as temp:
+    root = pathlib.Path(temp)
+    for name, body, expected in cases:
+        src = root / name / "src"
+        src.mkdir(parents=True)
+        for filename in ("ubproject.toml", "schemas.json"):
+            shutil.copyfile(catalogue / filename, src / filename)
+        # Use the exact production schema; avoid theme/asset warnings from a miniature fixture.
+        (src / "conf.py").write_text("project = 'Schema fixture'\nextensions = ['myst_parser', 'sphinx_needs']\nneeds_from_toml = 'ubproject.toml'\n")
+        (src / "index.md").write_text(body)
+        result = subprocess.run([sys.executable, "-m", "sphinx", "-b", "html", "-W", "--keep-going", str(src), str(src.parent / "out")], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if expected is None:
+            assert result.returncode == 0, result.stdout
+            assert (src.parent / "out" / "needs.json").exists(), result.stdout
+        else:
+            assert result.returncode != 0, f"{name}: invalid record was accepted"
+            diagnostic = "\n".join(line for line in result.stdout.splitlines() if any(word in line for word in ("WARNING", "ERROR", "Field:", "Need path:", "Schema path:", "Schema message:", "User message:")))
+            assert all(token.lower() in diagnostic.lower() for token in expected), f"{name}: unrelated failure\n{result.stdout}"
+        print(f"PASS: {name}")
+print(f"Native schema: {len(cases)} cases passed")

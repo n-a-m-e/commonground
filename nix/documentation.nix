@@ -54,8 +54,7 @@ in pkgs.runCommand "commonground-documentation" {
 } ''
   export HOME="$TMPDIR"
   cd ${source}
-  python catalogue-tools/check_source.py catalogue --source-json "$TMPDIR/source-needs.json"
-  python catalogue-tools/validate.py "$TMPDIR/source-needs.json"
+  python ${./../catalogue-tools/test_schema.py} catalogue
   python -m sphinx -b html -W --keep-going -d "$TMPDIR/doctrees" catalogue "$out"
   python catalogue-tools/validate.py "$out/needs.json"
   python catalogue-tools/check_source.py catalogue --export "$out/needs.json"
