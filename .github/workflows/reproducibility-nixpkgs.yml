@@ -3,11 +3,17 @@ on:
   push:
     branches: [COM-60-reproducibility-conformance]
     paths:
-      - 'nix/reproducibility-reference/**'
+      - 'nix/reproducibility-reference/flake.nix'
+      - 'nix/reproducibility-reference/flake.lock'
+      - 'nix/reproducibility-reference/package.nix'
+      - 'nix/reproducibility-reference/deps.json'
+      - 'nix/reproducibility-reference/verify-outputs.py'
+      - '.github/workflows/native-independent-build.yml'
       - '.github/workflows/reproducibility-nixpkgs.yml'
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 defaults:
   run:
     shell: bash
@@ -100,60 +106,12 @@ jobs:
         with:
           name: native-relock-result
           path: nix/reproducibility-reference/deps.json
-  sandbox-build:
-    needs: capture
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        builder: [a, b]
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: unreviewed-native-candidate-locks
-          path: nix/reproducibility-reference
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
-      - name: Compile, test, package and force independent rebuild
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/evidence"
-          sha256sum flake.lock deps.json > "$RUNNER_TEMP/evidence/inputs.txt"
-          nix build "path:$PWD#reference" --no-link --no-update-lock-file --option sandbox true --print-build-logs
-          nix build "path:$PWD#reference" --no-link --no-update-lock-file --option sandbox true --rebuild --keep-failed --print-build-logs
-          out=$(nix build "path:$PWD#reference" --no-link --no-update-lock-file --print-out-paths)
-          test -d "$out"
-          nix hash path --type sha256 "$out" > "$RUNNER_TEMP/evidence/nar-hash.txt"
-          (cd "$out"; find . -type f -print0 | sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/evidence/files.txt"
-          sha256sum -c "$RUNNER_TEMP/evidence/inputs.txt"
-          cat "$RUNNER_TEMP/evidence/nar-hash.txt"
-          # Preserve actual packages, not only hashes, for difference analysis.
-          tar -C "$out" -cf "$RUNNER_TEMP/evidence/output.tar" .
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: native-builder-${{ matrix.builder }}
-          path: ${{ runner.temp }}/evidence/
-          if-no-files-found: error
-  compare:
-    needs: sandbox-build
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: native-builder-a
-          path: builder-a
-      - uses: actions/download-artifact@v4
-        with:
-          name: native-builder-b
-          path: builder-b
-      - name: Require identical NAR and individual file hashes
-        working-directory: .
-        run: |
-          set -euo pipefail
-          diff -u builder-a/inputs.txt builder-b/inputs.txt
-          diff -u builder-a/nar-hash.txt builder-b/nar-hash.txt
-          diff -u builder-a/files.txt builder-b/files.txt
+  verify-independent:
+    needs: [capture, relock]
+    uses: ./.github/workflows/native-independent-build.yml
+    with:
+      flake-directory: nix/reproducibility-reference
+      package: reference
+      lock-artifact: unreviewed-native-candidate-locks
+      artifact-prefix: native
+      expected-nar: sha256-b+DXhqhPhq2QtMmiK6CVSKqlxxduBaObPh2azxAOoZ0=
