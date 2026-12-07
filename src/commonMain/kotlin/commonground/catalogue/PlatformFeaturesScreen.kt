@@ -98,7 +98,7 @@ fun PlatformFeaturesScreen(
             }
         }
         item {
-            Text("Snapshot schema ${snapshot.schemaVersion} · Revision ${snapshot.sourceRevision}",
+            Text("Snapshot schema ${snapshot.schemaVersion} · Catalogue input ${snapshot.sourceRevision}",
                 style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { uri.openUri("https://n-a-m-e.github.io/commonground/features/") }) {
                 Text("Detailed engineering documentation")

@@ -9,3 +9,5 @@
 - Require native distribution, no Webpack/tooling tasks in production, browser smoke test, and separately verified interactions/accessibility. Never deploy from unreviewed candidate locks. Do not claim a Nix sandbox build until it succeeds.
 
 - Prefer the pinned Nixpkgs package versions for all tooling, even when they differ from earlier versions. Avoid additional package-management frameworks and duplicate lockfiles. Missing upstream packages may use minimal native Nixpkgs builders and immutable source inputs; prefer contributing/reusing upstream packages when available.
+
+- Commit reviewed dependency locks; normal builds never regenerate them. Prefer Nix binary substitution (Hestia in GitHub Actions, official Nixpkgs cache for upstream packages). Filter each package's source using native lib.fileset; only the final site embeds the overall Git commit. The reference build is required when its own inputs or shared tooling change, or when explicitly dispatched. Keep cache timings and no-cache fallbacks visible. Never include private data in CI caches.

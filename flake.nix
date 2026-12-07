@@ -38,17 +38,43 @@
       yarn = pkgs.yarn.override { nodejs = pkgs.nodejs_24; };
       src = wasm-template.outPath;
     };
+    # Only the files used by a component affect its Nix store path.
+    catalogueFiles = pkgs.lib.fileset.unions [
+      ./catalogue
+      ./catalogue-tools/check_source.py
+      ./catalogue-tools/validate.py
+    ];
+    catalogueSource = pkgs.lib.fileset.toSource {
+      root = ./.;
+      fileset = catalogueFiles;
+    };
+    webSource = pkgs.lib.fileset.toSource {
+      root = ./.;
+      fileset = pkgs.lib.fileset.unions [
+        catalogueFiles
+        ./catalogue-tools/build_snapshot.py
+        ./catalogue-tools/generate_compose.py
+        ./src
+        ./gradle
+        ./build.gradle.kts
+        ./settings.gradle.kts
+        ./gradle.properties
+      ];
+    };
+    # Stable content-based catalogue identity, not a global Git commit.
+    catalogueRevision = builtins.baseNameOf (toString catalogueSource);
     composeCatalogue = pkgs.callPackage ./nix/compose-catalogue/package.nix {
       inherit gradle;
       nodejs = pkgs.nodejs_24;
       yarn = pkgs.yarn.override { nodejs = pkgs.nodejs_24; };
-      src = self.outPath;
-      inherit sourceRevision;
+      src = webSource;
+      sourceRevision = catalogueRevision;
     };
     sourceRevision = if self ? rev then self.rev else self.dirtyRev or "local build";
     documentation = import ./nix/documentation.nix {
-      inherit pkgs sourceRevision;
-      source = self.outPath;
+      inherit pkgs;
+      sourceRevision = catalogueRevision;
+      source = catalogueSource;
       sphinxNeedsSource = sphinx-needs-src.outPath;
     };
     site = pkgs.runCommand "commonground-pages" { nativeBuildInputs = [ pkgs.python312 ]; inherit sourceRevision; } ''
@@ -61,7 +87,12 @@
       test -f "$out/index.html"
       test -f "$out/features/index.html"
       test -f "$out/features/needs.json"
-      python -c 'import json,os,sys; d=json.load(open(sys.argv[1])); assert d["source_revision"] == os.environ["sourceRevision"]; assert d["schema_version"] == 1' "$out/features/catalogue.json"
+      # Stamp the actual checkout revision only during cheap site assembly.
+      # Preserve the content identity embedded in the cached Compose snapshot.
+      chmod u+w "$out/features/catalogue.json" "$out/features/build-info.txt"
+      python -c 'import json,os,sys,pathlib; p=pathlib.Path(sys.argv[1]); d=json.loads(p.read_text()); assert d["schema_version"] == 1; assert d["source_revision"] == sys.argv[2]; d["catalogue_revision"]=d["source_revision"]; d["source_revision"]=os.environ["sourceRevision"]; p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+"\n")' "$out/features/catalogue.json" "${catalogueRevision}"
+      printf 'Source commit: %s\nCatalogue input: %s\n' "$sourceRevision" "${catalogueRevision}" > "$out/features/build-info.txt"
+      cp "$out/features/build-info.txt" "$out/build-info.txt"
       touch "$out/.nojekyll"
     '';
     browserSmoke = pkgs.writeShellApplication {

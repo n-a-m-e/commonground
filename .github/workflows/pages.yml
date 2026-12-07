@@ -7,67 +7,150 @@ on:
 permissions:
   contents: read
 jobs:
+  # One-time promotion from the successful, owner-approved run. This job is
+  # never used on PRs and does not overwrite already committed lock sets.
+  promote-locks:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      commit: ${{ steps.promote.outputs.commit }}
+      promoted: ${{ steps.promote.outputs.promoted }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check for first lock promotion
+        id: missing
+        run: |
+          if git ls-files --error-unmatch flake.lock nix/wasm-reference/locks/yarn.lock nix/compose-catalogue/locks/yarn.lock >/dev/null 2>&1; then
+            echo "required=false" >> "$GITHUB_OUTPUT"
+          else
+            # Never replace a partly reviewed or manually changed lock set.
+            test "$(cat nix/wasm-reference/deps.json)" = '{}'
+            test "$(cat nix/compose-catalogue/deps.json)" = '{}'
+            test ! -e flake.lock
+            test ! -e nix/wasm-reference/locks/yarn.lock
+            test ! -e nix/compose-catalogue/locks/yarn.lock
+            echo "required=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Retrieve verified locks from successful run 47739591074
+        if: steps.missing.outputs.required == 'true'
+        uses: actions/download-artifact@v4
+        with:
+          name: nix-lock-candidates
+          run-id: 47739591074
+          github-token: ${{ github.token }}
+          path: reviewed-locks
+      - name: Commit exactly the reviewed lock bytes
+        id: promote
+        env:
+          REQUIRED: ${{ steps.missing.outputs.required }}
+        run: |
+          if [[ "$REQUIRED" == true ]]; then
+            (cd reviewed-locks && sha256sum -c ../nix/reviewed-locks.sha256)
+            while read -r hash path; do
+              cp "reviewed-locks/$path" "$path"
+              git add -- "$path"
+            done < nix/reviewed-locks.sha256
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'COM-75 Commit verified Nix, Gradle and Yarn locks from run 47739591074'
+            git push origin HEAD:main
+            echo "promoted=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "promoted=false" >> "$GITHUB_OUTPUT"
+          fi
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
   build:
+    needs: promote-locks
+    if: always() && (needs.promote-locks.result == 'success' || needs.promote-locks.result == 'skipped')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    outputs:
-      reviewed: ${{ steps.lock-state.outputs.reviewed }}
+    permissions:
+      contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.promote-locks.outputs.commit || github.sha }}
+          fetch-depth: 0
           persist-credentials: false
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
-      - name: Inspect committed locks
-        id: lock-state
+      - name: Require committed dependency locks
         run: |
-          reviewed=true
           for file in flake.lock nix/wasm-reference/locks/yarn.lock nix/wasm-reference/locks/yarn.json nix/compose-catalogue/locks/yarn.lock nix/compose-catalogue/locks/yarn.json; do
-            if ! git ls-files --error-unmatch "$file" >/dev/null 2>&1 || ! test -s "$file"; then reviewed=false; fi
+            git ls-files --error-unmatch "$file" >/dev/null
+            test -s "$file"
           done
           for file in nix/wasm-reference/deps.json nix/compose-catalogue/deps.json; do
-            if ! python3 -c 'import json,sys; assert any(not k.startswith("!") for k in json.load(open(sys.argv[1])))' "$file"; then reviewed=false; fi
+            git ls-files --error-unmatch "$file" >/dev/null
+            python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert any(not k.startswith("!") for k in d)' "$file"
           done
-          echo "reviewed=$reviewed" >> "$GITHUB_OUTPUT"
-      - name: Generate candidate locks only when missing
-        if: steps.lock-state.outputs.reviewed != 'true'
-        run: bash nix/update-locks.sh
-      - name: Build documentation with native Nixpkgs Python
-        run: nix build .#documentation --no-update-lock-file --option sandbox true --print-build-logs --out-link result-docs
-      - name: Build independent Kotlin reference in Nix sandbox
-        run: nix build .#wasm-reference --no-update-lock-file --option sandbox true --print-build-logs --out-link result-reference
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Configure Hestia binary cache
+        id: hestia
+        uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
+        with:
+          version: v3.1.0
+          upstream-cache-filter: true
+          read-only: ${{ github.event_name == 'pull_request' }}
+      - name: Determine whether reference inputs changed
+        id: reference
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          EVENT: ${{ github.event_name }}
+          PROMOTED: ${{ needs.promote-locks.outputs.promoted }}
+        run: |
+          if [[ "$EVENT" == workflow_dispatch || "$PROMOTED" == true ]] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
+            echo "required=true" >> "$GITHUB_OUTPUT"
+          elif ! git diff --quiet "$BASE_SHA" HEAD -- flake.nix flake.lock nix/wasm-reference nix/wasm-build.nix nix/wasm-tools.gradle.kts nix/update-js-locks.sh nix/yarn-lock-to-json.cjs nix/update-locks.sh .github/workflows/pages.yml; then
+            echo "required=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "required=false" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Start build performance report
+        run: |
+          {
+            echo "## Nix build performance"
+            echo "Checkout: $(git rev-parse HEAD)"
+            echo "Hestia: enabled; first builds may substitute from upstream or Hestia."
+            echo "Historical pre-cache run 47739591074: 21m12s total (including 7m19s candidate lock generation)."
+            echo ""
+            echo "| Stage | Plan seconds | Build seconds | Output store path |"
+            echo "|---|---:|---:|---|"
+          } >> "$GITHUB_STEP_SUMMARY"
+      - name: Build independent Kotlin reference when inputs change
+        if: steps.reference.outputs.required == 'true'
+        run: bash nix/ci-timed-build.sh reference .#wasm-reference result-reference
+      - name: Build documentation in Nix sandbox
+        run: bash nix/ci-timed-build.sh documentation .#documentation result-docs
       - name: Build complete site in Nix sandbox
-        run: nix build .#site --no-update-lock-file --option sandbox true --print-build-logs --out-link result-site
+        run: bash nix/ci-timed-build.sh site .#site result-site
+      - name: Measure same-runner warm build
+        run: |
+          bash nix/ci-timed-build.sh warm-site .#site result-site-warm
+          test "$(readlink -f result-site)" = "$(readlink -f result-site-warm)"
       - name: Browser smoke test using Nix-provided Playwright and browsers
-        run: nix run .#browser-smoke --no-update-lock-file -- result-site
-      - name: Save reviewed or candidate output
+        run: |
+          start=$(date +%s)
+          nix run .#browser-smoke --no-update-lock-file -- result-site
+          echo "| Browser smoke | — | $(( $(date +%s) - start )) | — |" >> "$GITHUB_STEP_SUMMARY"
+      - name: Save verified output
         uses: actions/upload-artifact@v4
         with:
           name: combined-pages-preview
           path: result-site/
           if-no-files-found: error
           include-hidden-files: true
-      - name: Preserve candidate locks for review
-        if: always() && steps.lock-state.outputs.reviewed != 'true'
-        uses: actions/upload-artifact@v4
-        with:
-          name: nix-lock-candidates
-          path: |
-            flake.lock
-            nix/wasm-reference/deps.json
-            nix/wasm-reference/locks/yarn.lock
-            nix/wasm-reference/locks/yarn.json
-            nix/compose-catalogue/deps.json
-            nix/compose-catalogue/locks/yarn.lock
-            nix/compose-catalogue/locks/yarn.json
-          if-no-files-found: warn
       - name: Prepare Pages artifact
-        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && steps.lock-state.outputs.reviewed == 'true'
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.promote-locks.outputs.promoted != 'true'
         uses: actions/upload-pages-artifact@v4
         with:
           path: result-site
   deploy:
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.build.outputs.reviewed == 'true'
-    needs: build
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request' && needs.promote-locks.outputs.promoted != 'true'
+    needs: [promote-locks, build]
     runs-on: ubuntu-24.04
     concurrency:
       group: github-pages
