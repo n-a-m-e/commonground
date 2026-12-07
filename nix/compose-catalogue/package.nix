@@ -8,13 +8,15 @@
   python312,
   src,
   sourceRevision,
+  nodejs,
+  yarn,
 }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "commonground-compose-catalogue";
   version = "0.1.0";
   inherit src;
 
-  nativeBuildInputs = [ gradle jdk17 python312 ];
+  nativeBuildInputs = [ gradle jdk17 python312 nodejs yarn ];
 
   mitmCache = gradle.fetchDeps {
     pkg = finalAttrs.finalPackage;
@@ -22,7 +24,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   };
 
   # Record the real export tasks, including lazily resolved dependencies.
-  gradleBuildTask = "generateCatalogue artboardDoctor artboardReport artboardExport";
+  gradleBuildTask = "generateCatalogue wasmJsBrowserDistribution";
   gradleUpdateTask = finalAttrs.gradleBuildTask;
 
   gradleFlags = [
@@ -43,10 +45,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   installPhase = ''
     runHook preInstall
-    test -f build/artboard/export/index.html
+    test -f build/dist/wasmJs/productionExecutable/index.html
     test -f build/generated/catalogue/catalogue.json
     mkdir -p "$out/gallery" "$out/data"
-    cp -r build/artboard/export/. "$out/gallery/"
+    cp -r build/dist/wasmJs/productionExecutable/. "$out/gallery/"
     cp build/generated/catalogue/catalogue.json "$out/data/"
     runHook postInstall
   '';

@@ -2,7 +2,7 @@ name: Nix Gradle packaging proof of concept
 
 # Experimental, read-only and separate from production Pages deployment.
 on:
-  # Explicitly run when ready to test the CommonGround Artboard Nix build.
+  # Explicitly run when ready to test the CommonGround native Compose Nix build (experimental; native mirror still needs integration).
   workflow_dispatch:
 
 permissions:

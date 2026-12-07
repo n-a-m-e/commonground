@@ -1,13 +1,13 @@
 // Adapted from crowded-libs/artboard, commit 24f88a17bff2912482911fcdfb0d28a24ecfad09 (Apache-2.0); see licenses/artboard/LICENSE.
 // Changed: published plugin version, CommonGround group, generated public catalogue.
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
+import org.jetbrains.kotlin.gradle.dsl.KotlinBrowserBundler
 import org.jetbrains.kotlin.gradle.tasks.KotlinCompilationTask
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
-    id("io.github.crowded-libs.artboard") version "0.3.0"
 }
 
 group = "org.commonground"
@@ -37,7 +37,9 @@ val generatedCatalogueSources = files(generatedCatalogueDir).builtBy(generateCat
 kotlin {
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
-        browser()
+        outputModuleName = "commonground"
+        browser(bundler = KotlinBrowserBundler.NONE)
+        binaries.executable()
     }
 
     sourceSets {
@@ -58,8 +60,3 @@ tasks.withType<KotlinCompilationTask<*>>().configureEach {
     dependsOn(generateCatalogue)
 }
 
-// Artboard's KSP analysis also consumes commonMain sources and is not a
-// KotlinCompilationTask. Explicitly order it after catalogue generation.
-tasks.matching { it.name.startsWith("ksp") && it.name.contains("Kotlin") }.configureEach {
-    dependsOn(generateCatalogue)
-}

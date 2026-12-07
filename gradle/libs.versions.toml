@@ -1,7 +1,7 @@
 # Adapted from crowded-libs/artboard, commit 24f88a17bff2912482911fcdfb0d28a24ecfad09 (Apache-2.0); see licenses/artboard/LICENSE.
 # Copied from samples/minimal/gradle/libs.versions.toml.
 [versions]
-kotlin = "2.4.0"
+kotlin = "2.5.0"
 composeMultiplatform = "1.11.1"
 composeMaterial3 = "1.9.0"
 

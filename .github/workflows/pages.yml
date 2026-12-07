@@ -1,6 +1,6 @@
-name: Documentation and Artboard Pages
+name: Documentation and Compose catalogue Pages
 
-# Retains the existing Artboard workflow (adapted from crowded-libs/artboard, Apache-2.0).
+# Replaces Artboard export with a standard Compose/Wasm application. Preserve third-party notices.
 # A single Pages artifact prevents the two sites from overwriting each other.
 on:
   pull_request:
@@ -66,7 +66,7 @@ jobs:
           name: catalogue-preview
           path: build/catalogue
           if-no-files-found: error
-  artboard:
+  compose:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -81,16 +81,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '9.5.0'
-      - name: Generate public catalogue and build Artboard
-        run: gradle --no-daemon generateCatalogue artboardDoctor artboardReport artboardExport
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Confirm native distribution task graph
+        run: |
+          gradle --no-daemon --no-configuration-cache wasmJsBrowserDistribution --dry-run | tee build-graph.txt
+          if grep -E '(^|:)[^[:space:]]*[Ww]ebpack' build-graph.txt; then exit 1; fi
+      - name: Generate public catalogue and native Compose distribution
+        run: gradle --no-daemon --no-configuration-cache generateCatalogue wasmJsBrowserDistribution
       - name: Check export
         run: |
-          test -f build/artboard/export/index.html
+          test -f build/dist/wasmJs/productionExecutable/index.html
+          test -f build/dist/wasmJs/productionExecutable/commonground.mjs
+          test -f build/dist/wasmJs/productionExecutable/importmap-loader.js
           test -f build/generated/catalogue/catalogue.json
+      - name: Browser smoke test at Pages-style subpath
+        run: |
+          python -m pip install playwright==1.57.0
+          python -m playwright install --with-deps chromium
+          python catalogue-tools/smoke_browser.py build/dist/wasmJs/productionExecutable
       - uses: actions/upload-artifact@v4
         with:
-          name: artboard-preview
-          path: build/artboard/export
+          name: compose-preview
+          path: build/dist/wasmJs/productionExecutable
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
@@ -98,13 +112,13 @@ jobs:
           path: build/generated/catalogue/catalogue.json
           if-no-files-found: error
   assemble:
-    needs: [catalogue, artboard]
+    needs: [catalogue, compose]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: artboard-preview
+          name: compose-preview
           path: site
       - name: Check reserved catalogue path
         run: test ! -e site/features

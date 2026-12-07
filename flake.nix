@@ -33,6 +33,8 @@
     };
     composeCatalogue = pkgs.callPackage ./nix/compose-catalogue/package.nix {
       inherit gradle;
+      nodejs = pkgs.nodejs_24;
+      yarn = pkgs.yarn.override { nodejs = pkgs.nodejs_24; };
       src = self.outPath;
       sourceRevision = self.rev or "local build";
     };
@@ -49,7 +51,7 @@
         WASM_TEMPLATE_SRC = wasm-template.outPath;
       };
       default = pkgs.mkShell {
-        packages = [ gradle pkgs.jdk17 pkgs.python312 ];
+        packages = [ gradle pkgs.jdk17 pkgs.python312 pkgs.nodejs_24 (pkgs.yarn.override { nodejs = pkgs.nodejs_24; }) ];
       };
     };
   };
