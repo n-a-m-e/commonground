@@ -273,18 +273,14 @@
    "pom": "sha256-aeFs/NHgVN74Y0M4ySomi56z/bDjau2V3celF9UmQ/o="
   },
   "org/jetbrains/kotlin#compose-compiler-gradle-plugin/2.5.0": {
+   "jar": "sha256-pVL5VMN6skQ2xYkEOK/drQfoVBMfFeHM6MriIl1RmW0=",
    "module": "sha256-eayA+S5ldpHZqoQOzy4LAYLMrZva0fIdgjqdby48vA0=",
    "pom": "sha256-6pzqEhwv2GtbrWK3PO75MvfqoRlx9JqjjeREpn16zlM="
   },
-  "org/jetbrains/kotlin#compose-compiler-gradle-plugin/2.5.0/gradle96": {
-   "jar": "sha256-pVL5VMN6skQ2xYkEOK/drQfoVBMfFeHM6MriIl1RmW0="
-  },
   "org/jetbrains/kotlin#fus-statistics-gradle-plugin/2.5.0": {
+   "jar": "sha256-zfyFVN5Yq+D2yxuVAuPe/ebsm07y2w2FPb4bSJOoCBM=",
    "module": "sha256-T/b+7YiICIbPTiXLHTRSJ1xJaWELTBd+XCpu2CdnU0s=",
    "pom": "sha256-/zz2IDzjT6M8f/WRsOyQEq1Ui0jK22XtuI5ObEZMxag="
-  },
-  "org/jetbrains/kotlin#fus-statistics-gradle-plugin/2.5.0/gradle96": {
-   "jar": "sha256-zfyFVN5Yq+D2yxuVAuPe/ebsm07y2w2FPb4bSJOoCBM="
   },
   "org/jetbrains/kotlin#kotlin-build-statistics/2.5.0": {
    "jar": "sha256-E7xQFcs/EqlPegNAJG2CNo1tQwqr5Llws37BLKXDwdk=",
@@ -307,11 +303,9 @@
    "pom": "sha256-KBR4QKmSaMfyZufcqV6uqcpc3bmDjOtp8Pr/iJHVlgY="
   },
   "org/jetbrains/kotlin#kotlin-gradle-plugin-api/2.5.0": {
+   "jar": "sha256-HSOt0XSOxJQQljBOMaATZ4qpijUrn7qbjRkSnE23drA=",
    "module": "sha256-aqCQ8+XuRd40trEKptMTRDDMJemU5KLf1N7t4gyXmP4=",
    "pom": "sha256-/CY2tqBeMqIBwd/uYluYKOh0euKaerTmWpT1CFDCniE="
-  },
-  "org/jetbrains/kotlin#kotlin-gradle-plugin-api/2.5.0/gradle96": {
-   "jar": "sha256-HSOt0XSOxJQQljBOMaATZ4qpijUrn7qbjRkSnE23drA="
   },
   "org/jetbrains/kotlin#kotlin-gradle-plugin-idea-proto/2.5.0": {
    "jar": "sha256-VCDa+PHHe+C3c2muJbsjfr4nzQ9ToZXyvwAIQLV1WD4=",
@@ -323,11 +317,9 @@
    "pom": "sha256-HbMSvzqDfUf4/9jbcw1MvTpj1J+ILOwqk9WZDx1JXuU="
   },
   "org/jetbrains/kotlin#kotlin-gradle-plugin/2.5.0": {
+   "jar": "sha256-KBcTHxznSQoGw+AVsbDnHre8w7fX8x8/WebO7ydCJjA=",
    "module": "sha256-HO3oZRFtTQWXNuNzxeXTxuOgdfiAMvbaPPotsLY6hJM=",
    "pom": "sha256-LWgpYX+aHePDd5otUi/XNegbSXrNTLFl0UFClavXjeI="
-  },
-  "org/jetbrains/kotlin#kotlin-gradle-plugin/2.5.0/gradle96": {
-   "jar": "sha256-DAVLWqAWm9+XZ/4sBfZJvMoXgncmDr3I24nf67+42e8="
   },
   "org/jetbrains/kotlin#kotlin-gradle-plugins-bom/2.5.0": {
    "module": "sha256-OeQy6gNJe1o0hkDgZvWf/iwtI1uDga5DFk0yi+xbOhI=",

@@ -24,6 +24,7 @@ if [[ "$kind" == reference ]]; then
 fi
 cat "$repo/nix/wasm-tools.gradle.kts" >> build.gradle.kts
 export GRADLE_USER_HOME="$work/gradle-home"
+export CG_NODE="$(command -v node)"
 export CG_YARN="$(command -v yarn)"
 export CG_BINARYEN="$(command -v wasm-opt)"
 export YARN_CACHE_FOLDER="$work/cache"

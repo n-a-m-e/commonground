@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'nix/npm-cache.nix'
+      - 'nix/wasm-build.nix'
+      - 'nix/wasm-tools.gradle.kts'
       - 'nix/wasm-reference/npm/**'
       - '.github/workflows/npm-experiment.yml'
 permissions:
@@ -27,7 +29,7 @@ jobs:
         run: |
           nix build .#wasm-reference-npm-deps-update --no-update-lock-file --out-link result-updater
           USE_BWRAP=0 ./result-updater
-          python3 -c 'import json; d=json.load(open("nix/wasm-reference/npm/deps.json")); assert any(not k.startswith("!") for k in d); assert "registry.npmjs.org" not in json.dumps(d) and "registry.yarnpkg.com" not in json.dumps(d)'
+          python3 -c 'import json; d=json.load(open("nix/wasm-reference/npm/deps.json")); assert any(not k.startswith("!") for k in d); assert not any(x in json.dumps(d) for x in ("registry.npmjs.org", "registry.yarnpkg.com", "nodejs.org/dist", "node-v24.22.1-linux-x64", "org.nodejs"))'
           git add nix/wasm-reference/npm/deps.json
       - name: Verify Yarn-free reference in a clean Nix sandbox
         run: nix build .#wasm-reference-npm --no-update-lock-file --option sandbox true --print-build-logs --out-link result-npm-reference

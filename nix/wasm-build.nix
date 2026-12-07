@@ -47,6 +47,8 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
     chmod u+w kotlin-js-store/wasm/${lockName}
   '';
   preBuild = if ready then (''
+    export CG_NODE="${nodejs}/bin/node"
+    "$CG_NODE" --version
     export CG_BINARYEN="${binaryen}/bin/wasm-opt"
     "$CG_BINARYEN" --version
   '' + (if useNpm then ''

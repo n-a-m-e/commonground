@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      refresh_gradle_locks:
+        description: "Generate proposed Gradle lock updates (review before committing)"
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -38,16 +43,13 @@ jobs:
           version: v3.1.0
           upstream-cache-filter: true
           read-only: ${{ github.event_name == 'pull_request' }}
-      - name: Refresh Gradle lock candidates for toolchain migration
+      - name: Refresh Gradle locks only on explicit maintenance dispatch
         id: refresh
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        if: github.event_name == 'workflow_dispatch' && inputs.refresh_gradle_locks
         run: |
+          bash nix/update-locks.sh --gradle-only
           changed=false
-          if ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null || ! git diff --quiet "$BASE_SHA" HEAD -- flake.nix flake.lock gradle build.gradle.kts settings.gradle.kts gradle.properties nix/wasm-build.nix; then
-            bash nix/update-locks.sh --gradle-only
-            if ! git diff --cached --quiet -- nix/wasm-reference/deps.json nix/compose-catalogue/deps.json; then changed=true; fi
-          fi
+          if ! git diff --cached --quiet -- nix/wasm-reference/deps.json nix/compose-catalogue/deps.json; then changed=true; fi
           echo "changed=$changed" >> "$GITHUB_OUTPUT"
       - name: Preserve proposed Gradle locks
         if: always() && steps.refresh.outputs.changed == 'true'
