@@ -1,0 +1,77 @@
+name: COM-60 native Gradle negative dependency tests
+on:
+  push:
+    branches: [COM-60-reproducibility-conformance]
+    paths: ['.github/workflows/reproducibility-negative.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+defaults:
+  run:
+    shell: bash
+    working-directory: nix/reproducibility-reference
+jobs:
+  negative:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [missing, tampered]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unreviewed-native-candidate-locks
+          run-id: 47919301825
+          github-token: ${{ github.token }}
+          path: nix/reproducibility-reference
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Verify previously tested candidate and positive control
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'ec8e1aaff0969faca875d2b6351f1280110be9c0d4715294ff4a93599a5a1228  flake.lock' '43dad3be3b5d5e8d4684c1e5dbe388fc0fb737f9956f5aea0381eaec6d33015d  deps.json' | sha256sum -c -
+          out=$(nix build "path:$PWD#reference" --no-link --no-update-lock-file --option sandbox true --print-build-logs --print-out-paths)
+          test "$(nix hash path --type sha256 "$out")" = 'sha256-b+DXhqhPhq2QtMmiK6CVSKqlxxduBaObPh2azxAOoZ0='
+      - name: Modify only the candidate dependency manifest
+        env:
+          TEST_CASE: ${{ matrix.case }}
+        run: |
+          set -euo pipefail
+          cp deps.json "$RUNNER_TEMP/original-deps.json"
+          python3 - <<'PY'
+          import json, os, pathlib
+          p=pathlib.Path("deps.json")
+          d=json.loads(p.read_text())
+          entry=d["https://repo.maven.apache.org/maven2/org"]["jetbrains/kotlinx#kotlinx-coroutines-core-jvm/1.10.2"]
+          assert entry["jar"]=="sha256-XKF1s43zMf1kFVs1zYyuElH6nuNpcJs21C4KKIzM4/0="
+          if os.environ["TEST_CASE"]=="missing":
+              del entry["jar"]
+          else:
+              entry["jar"]="sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+          p.write_text(json.dumps(d,indent=1)+"\n")
+          PY
+      - name: Require expected failure, not unrelated error
+        env:
+          TEST_CASE: ${{ matrix.case }}
+        run: |
+          set -euo pipefail
+          if nix build "path:$PWD#reference" --no-link --no-update-lock-file --option sandbox true --print-build-logs > "$RUNNER_TEMP/negative.log" 2>&1; then
+            echo "Invalid dependency manifest unexpectedly built" >&2
+            exit 1
+          fi
+          tail -n 100 "$RUNNER_TEMP/negative.log"
+          grep -Fi 'kotlinx-coroutines-core-jvm' "$RUNNER_TEMP/negative.log"
+          if [[ "$TEST_CASE" == tampered ]]; then
+            grep -Ei 'hash mismatch|specified:.*sha256' "$RUNNER_TEMP/negative.log"
+          else
+            grep -Ei 'could not (find|resolve|download)|404|not found' "$RUNNER_TEMP/negative.log"
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: negative-${{ matrix.case }}
+          path: ${{ runner.temp }}/negative.log
