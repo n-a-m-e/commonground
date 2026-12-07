@@ -5,9 +5,9 @@ case "${1:-all}" in
   all)
     nix flake lock
     git add flake.lock
-    nix develop --command bash nix/update-js-locks.sh reference
+    nix develop .#npm-experiment --command bash nix/update-npm-lock.sh reference
     nix develop --command bash nix/update-js-locks.sh web
-    git add nix/wasm-reference/locks/yarn.{lock,json} nix/compose-catalogue/locks/yarn.{lock,json}
+    git add nix/wasm-reference/npm/{package-lock.json,cache.hash} nix/compose-catalogue/locks/yarn.{lock,json}
     ;;
   --gradle-only) ;;
   *) echo "Usage: bash nix/update-locks.sh [all|--gradle-only]" >&2; exit 1 ;;

@@ -27,7 +27,7 @@ jobs:
           persist-credentials: false
       - name: Require committed dependency locks
         run: |
-          for file in flake.lock nix/wasm-reference/locks/yarn.lock nix/wasm-reference/locks/yarn.json nix/compose-catalogue/locks/yarn.lock nix/compose-catalogue/locks/yarn.json; do
+          for file in flake.lock nix/wasm-reference/npm/package-lock.json nix/wasm-reference/npm/cache.hash nix/compose-catalogue/locks/yarn.lock nix/compose-catalogue/locks/yarn.json; do
             git ls-files --error-unmatch "$file" >/dev/null
             test -s "$file"
           done
@@ -75,7 +75,7 @@ jobs:
         run: |
           if [[ "$EVENT" == workflow_dispatch ]] || ! git cat-file -e "${BASE_SHA}^{commit}" 2>/dev/null; then
             echo "required=true" >> "$GITHUB_OUTPUT"
-          elif ! git diff --quiet "$BASE_SHA" HEAD -- flake.nix flake.lock nix/wasm-reference nix/wasm-build.nix nix/wasm-tools.gradle.kts nix/update-js-locks.sh nix/yarn-lock-to-json.cjs nix/update-locks.sh .github/workflows/pages.yml; then
+          elif ! git diff --quiet "$BASE_SHA" HEAD -- flake.nix flake.lock nix/wasm-reference nix/wasm-build.nix nix/wasm-tools.gradle.kts nix/update-js-locks.sh nix/update-npm-lock.sh nix/yarn-lock-to-json.cjs nix/update-locks.sh .github/workflows/pages.yml; then
             echo "required=true" >> "$GITHUB_OUTPUT"
           else
             echo "required=false" >> "$GITHUB_OUTPUT"

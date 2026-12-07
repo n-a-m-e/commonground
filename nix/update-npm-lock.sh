@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Explicit network-enabled maintenance; production builds use reviewed native Nix cache.
+set -euo pipefail
+repo="$(pwd)"
+kind="${1:?Specify reference or web}"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/src"
+case "$kind" in
+  reference)
+    dest="$repo/nix/wasm-reference/npm"
+    cp -R "$WASM_TEMPLATE_SRC/." "$work/src/"
+    ;;
+  web)
+    dest="$repo/nix/compose-catalogue/npm"
+    git archive HEAD | tar -x -C "$work/src"
+    ;;
+  *) echo "Unknown target: $kind" >&2; exit 1 ;;
+esac
+chmod -R u+w "$work/src"
+mkdir -p "$dest"
+cd "$work/src"
+if [[ "$kind" == reference ]]; then
+    python3 "$repo/nix/wasm-reference/web-only.py"
+fi
+printf '\nkotlin.js.yarn=false\n' >> gradle.properties
+cat "$repo/nix/wasm-tools.gradle.kts" >> build.gradle.kts
+export GRADLE_USER_HOME="$work/gradle-home"
+export CG_NODE="$(command -v node)" CG_BINARYEN="$(command -v wasm-opt)"
+export npm_config_cache="$work/npm-cache"
+export npm_config_audit=false npm_config_fund=false npm_config_ignore_scripts=true npm_config_update_notifier=false
+unset CG_YARN CG_OFFLINE_MIRROR CG_OFFLINE_NPM
+gradle --no-daemon --no-configuration-cache --stacktrace :kotlinWasmStorePackageLock
+test -s kotlin-js-store/wasm/package-lock.json
+cp kotlin-js-store/wasm/package-lock.json "$dest/package-lock.json"
+cd "$repo"
+NPM_FETCHER_VERSION=1 nix run .#prefetch-npm-deps --no-update-lock-file -- "$dest/package-lock.json" | tee "$work/prefetch.log"
+grep -E '^sha256-[A-Za-z0-9+/]+={0,2}$' "$work/prefetch.log" | tail -1 > "$dest/cache.hash"
+test -s "$dest/cache.hash"

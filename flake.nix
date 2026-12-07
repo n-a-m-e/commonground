@@ -24,31 +24,17 @@
     wasmReference = pkgs.callPackage ./nix/wasm-reference/package.nix {
       src = wasm-template.outPath;
     };
-    wasmReferenceNpm = pkgs.callPackage ./nix/wasm-build.nix {
-      src = wasm-template.outPath;
-      reference = true;
-      depsFile = ./nix/wasm-reference/deps.json;
-      lockDir = ./nix/wasm-reference/npm;
-      npmLock = ./nix/wasm-reference/npm/package-lock.json;
-      npmCache = pkgs.callPackage ./nix/npm-cache.nix {
-        lock = ./nix/wasm-reference/npm/package-lock.json;
-      };
-    };
-    nativeNpmLock = ./nix/wasm-reference/npm/package-lock.json;
-    nativeNpmHashFile = ./nix/wasm-reference/npm/cache.hash;
-    nativeNpmSource = pkgs.runCommand "reference-npm-lock" {} ''
-      mkdir "$out"
-      cp ${nativeNpmLock} "$out/package-lock.json"
-    '';
-    nativeNpmReference = pkgs.callPackage ./nix/wasm-build.nix {
-      src = wasm-template.outPath;
-      reference = true;
-      depsFile = ./nix/wasm-reference/deps.json;
-      lockDir = ./nix/wasm-reference/npm;
-      npmLock = nativeNpmLock;
+    webNpmDir = ./nix/compose-catalogue/npm;
+    webNpmReady = builtins.pathExists (webNpmDir + "/package-lock.json")
+      && builtins.pathExists (webNpmDir + "/cache.hash");
+    webNpm = pkgs.callPackage ./nix/wasm-build.nix {
+      src = webSource;
+      depsFile = ./nix/compose-catalogue/deps.json;
+      lockDir = webNpmDir;
+      npmLock = webNpmDir + "/package-lock.json";
       npmCache = pkgs.fetchNpmDeps {
-        src = nativeNpmSource;
-        hash = pkgs.lib.removeSuffix "\n" (builtins.readFile nativeNpmHashFile);
+        src = webNpmDir;
+        hash = pkgs.lib.removeSuffix "\n" (builtins.readFile (webNpmDir + "/cache.hash"));
         fetcherVersion = 1;
       };
     };
@@ -95,9 +81,9 @@
     lockCheck = pkgs.runCommand "commonground-lock-check" {
       nativeBuildInputs = [ pkgs.python312 nodejs ];
     } ''
-      for dir in ${./nix/wasm-reference/locks} ${./nix/compose-catalogue/locks}; do
-        node ${./nix/yarn-lock-to-json.cjs} ${pkgs.prefetch-yarn-deps}/libexec/yarnpkg-lockfile.js "$dir/yarn.lock" | cmp - "$dir/yarn.json"
-      done
+      dir=${./nix/compose-catalogue/locks}
+      node ${./nix/yarn-lock-to-json.cjs} ${pkgs.prefetch-yarn-deps}/libexec/yarnpkg-lockfile.js "$dir/yarn.lock" | cmp - "$dir/yarn.json"
+      python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["lockfileVersion"] == 3; assert all(p.get("integrity","").startswith(("sha512-","sha256-")) and p["resolved"].startswith("https://registry.npmjs.org/") for p in d["packages"].values() if "resolved" in p and not p.get("link",False))' ${./nix/wasm-reference/npm/package-lock.json}
       python -c 'import json,sys; [(_ for _ in ()).throw(ValueError(p)) for p in sys.argv[1:] if not any(not k.startswith("!") for k in json.load(open(p)))]' ${./nix/wasm-reference/deps.json} ${./nix/compose-catalogue/deps.json}
       touch "$out"
     '';
@@ -151,11 +137,10 @@
       inherit (pkgs) prefetch-npm-deps;
       compose-catalogue = composeCatalogue;
       wasm-reference = wasmReference;
-      wasm-reference-npm = wasmReferenceNpm;
       wasm-reference-deps-update = wasmReference.mitmCache.updateScript;
       gradle-deps-update = composeCatalogue.mitmCache.updateScript;
-    } // pkgs.lib.optionalAttrs (builtins.pathExists nativeNpmHashFile) {
-      wasm-reference-native-npm = nativeNpmReference;
+    } // pkgs.lib.optionalAttrs webNpmReady {
+      web-npm = webNpm;
     };
     devShells.${system} = {
       default = updateShell;

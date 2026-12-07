@@ -1,19 +1,16 @@
-name: Yarn-free Kotlin sandbox experiment
+name: CommonGround native NPM migration
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
-      - 'nix/npm-cache.nix'
-      - 'nix/wasm-build.nix'
-      - 'nix/wasm-tools.gradle.kts'
-      - 'nix/wasm-reference/**'
-      - 'flake.nix'
+      - 'nix/update-npm-lock.sh'
       - '.github/workflows/npm-experiment.yml'
+      - 'nix/compose-catalogue/npm/**'
 permissions:
   contents: read
 jobs:
-  npm-reference:
+  web-npm:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -25,24 +22,28 @@ jobs:
         with:
           version: v3.1.0
           upstream-cache-filter: true
-      - name: Build NPM reference with existing reviewed Gradle lock
-        run: nix build .#wasm-reference-npm --no-update-lock-file --option sandbox true --print-build-logs --out-link result-npm-reference
-      - name: Verify actual browser startup
-        run: nix run .#browser-smoke --no-update-lock-file -- result-npm-reference
-      - name: Compare Nixpkgs native fetchNpmDeps cache
+      - name: Generate actual CommonGround NPM lock and native cache hash
         run: |
-          lock=nix/wasm-reference/npm/package-lock.json
-          NPM_FETCHER_VERSION=1 nix run .#prefetch-npm-deps --no-update-lock-file -- "$lock" | tee npm-prefetch.log
-          grep -E '^sha256-[A-Za-z0-9+/]+={0,2}$' npm-prefetch.log | tail -1 > nix/wasm-reference/npm/cache.hash
-          test -s nix/wasm-reference/npm/cache.hash
-          git add nix/wasm-reference/npm/cache.hash
-          nix build .#wasm-reference-native-npm --no-update-lock-file --option sandbox true --print-build-logs --out-link result-native-npm
-          nix run .#browser-smoke --no-update-lock-file -- result-native-npm
+          nix develop .#npm-experiment --no-update-lock-file --command bash nix/update-npm-lock.sh web
+          git add nix/compose-catalogue/npm/package-lock.json nix/compose-catalogue/npm/cache.hash
+      - name: Verify CommonGround NPM sandbox when serialization Maven lock is committed
+        if: hashFiles('nix/compose-catalogue/npm/package-lock.json') != ''
+        run: |
+          if ! grep -q 'kotlinx-serialization-json-wasm-js' nix/compose-catalogue/deps.json; then
+            echo "Serialization Maven lock is not committed yet; preserve NPM candidates for review."
+            exit 0
+          fi
+          nix build .#web-npm --no-update-lock-file --option sandbox true --print-build-logs --out-link result-npm-web
+          nix build .#catalogue-json --no-update-lock-file --out-link result-json
+          mkdir -p npm-site/features
+          cp -r result-npm-web/. npm-site/
+          cp result-json/catalogue.json npm-site/features/
+          nix run .#browser-smoke --no-update-lock-file -- npm-site
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: npm-native-cache-candidate
+          name: web-npm-lock-candidate
           path: |
-            nix/wasm-reference/npm/
-            npm-prefetch.log
+            nix/compose-catalogue/npm/package-lock.json
+            nix/compose-catalogue/npm/cache.hash
           if-no-files-found: warn
