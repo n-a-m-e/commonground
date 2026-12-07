@@ -33,8 +33,7 @@ unset CG_OFFLINE_NPM
 gradle --no-daemon --no-configuration-cache --stacktrace :kotlinWasmStorePackageLock
 test -s kotlin-js-store/wasm/package-lock.json
 NPM_FETCHER_VERSION=1 prefetch-npm-deps kotlin-js-store/wasm/package-lock.json | tee "$work/prefetch.log"
-grep -E '^sha256-[A-Za-z0-9+/]{43}=
- "$work/prefetch.log" | tail -1 > "$work/cache.hash"
+grep -E '^sha256-[A-Za-z0-9+/]{43}=$' "$work/prefetch.log" | tail -1 > "$work/cache.hash"
 test -s "$work/cache.hash"
 # Publish the pair only after prefetch succeeded.
 cp kotlin-js-store/wasm/package-lock.json "$dest/package-lock.json"
