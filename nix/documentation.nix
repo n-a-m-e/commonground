@@ -71,5 +71,5 @@ in {
   test -f "$out/index.html"
   test -f "$out/overview.html"
   printf 'Source commit: %s\n' "$GITHUB_SHA" > "$out/build-info.txt"
-''
+'';
 }
