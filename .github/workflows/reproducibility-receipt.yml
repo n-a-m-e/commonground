@@ -1,0 +1,101 @@
+name: COM-60 artifact verification receipt
+on:
+  push:
+    branches: [COM-60-reproducibility-conformance]
+    paths: ['.github/workflows/reproducibility-receipt.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: native-builder-a
+          run-id: 47919301825
+          github-token: ${{ github.token }}
+          path: evidence/builder-a
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: native-builder-b
+          run-id: 47919301825
+          github-token: ${{ github.token }}
+          path: evidence/builder-b
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: unreviewed-native-candidate-locks
+          run-id: 47919301825
+          github-token: ${{ github.token }}
+          path: nix/reproducibility-reference
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Verify known lock bytes and extract actual build artifacts
+        run: |
+          set -euo pipefail
+          (
+            cd nix/reproducibility-reference
+            printf '%s\n' 'ec8e1aaff0969faca875d2b6351f1280110be9c0d4715294ff4a93599a5a1228  flake.lock' '43dad3be3b5d5e8d4684c1e5dbe388fc0fb737f9956f5aea0381eaec6d33015d  deps.json' | sha256sum -c -
+          )
+          python3 - <<'PY'
+          import pathlib, tarfile
+          for name in ("builder-a", "builder-b"):
+              root=pathlib.Path("evidence")/name
+              output=root/"output"
+              output.mkdir()
+              with tarfile.open(root/"output.tar") as archive:
+                  archive.extractall(output, filter="data")
+          PY
+      - name: Verify actual outputs and produce positive receipt
+        run: |
+          set -euo pipefail
+          python3 nix/reproducibility-reference/verify-outputs.py \
+            evidence/builder-a evidence/builder-b \
+            --locks nix/reproducibility-reference \
+            --producer-run 47919301825 --producer-commit 7eba3144c3be98b667eacfcdd3b553af664160bd \
+            --receipt receipts/matching.json --report receipts/unexpected-difference.html
+          python3 - <<'PY'
+          import json
+          d=json.load(open("receipts/matching.json"))
+          assert d["result"]=="pass"
+          assert d["builders"]["a"]["observed_nar"]=="sha256-b+DXhqhPhq2QtMmiK6CVSKqlxxduBaObPh2azxAOoZ0="
+          assert not d["release_authorized"]
+          PY
+      - name: Verify intentional mismatch blocks gate and generates Diffoscope report
+        run: |
+          set -euo pipefail
+          chmod u+w evidence/builder-b/output
+          printf 'Intentional conformance mismatch; not a real build failure.\n' > evidence/builder-b/output/intentional-mismatch.txt
+          set +e
+          nix shell --inputs-from "path:$PWD/nix/reproducibility-reference" nixpkgs#diffoscope --command \
+            python3 nix/reproducibility-reference/verify-outputs.py \
+            evidence/builder-a evidence/builder-b \
+            --locks nix/reproducibility-reference \
+            --producer-run 47919301825 --producer-commit 7eba3144c3be98b667eacfcdd3b553af664160bd \
+            --receipt receipts/intentional-mismatch.json --report receipts/intentional-mismatch.html
+          status=$?
+          set -e
+          test "$status" = 1
+          python3 - <<'PY'
+          import json
+          d=json.load(open("receipts/intentional-mismatch.json"))
+          assert d["result"]=="fail"
+          assert not d["checks"]["independent_nar_equality"]
+          assert not d["checks"]["independent_file_equality"]
+          assert not d["checks"]["producer_b_manifest_integrity"]
+          assert d["diffoscope_exit_code"]==1
+          assert d["difference_report_present"]
+          assert not d["release_authorized"]
+          PY
+          test -s receipts/intentional-mismatch.html
+          grep -F 'intentional-mismatch.txt' receipts/intentional-mismatch.html
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: native-verification-receipts
+          path: receipts/
+          if-no-files-found: error
