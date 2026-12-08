@@ -3,9 +3,6 @@ name: Native independent build and verification
 on:
   workflow_call:
     inputs:
-      flake-directory:
-        type: string
-        required: true
       package:
         type: string
         required: true
@@ -28,15 +25,14 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: ${{ inputs.flake-directory }}
-    steps:
+      steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: ${{ inputs.lock-artifact }}
-          path: ${{ inputs.flake-directory }}
+          path: nix/reproducibility-reference
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
       - name: Configure existing Hestia dependency cache
         uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
@@ -81,15 +77,14 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: ${{ inputs.flake-directory }}
-    steps:
+      steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: ${{ inputs.lock-artifact }}
-          path: ${{ inputs.flake-directory }}
+          path: nix/reproducibility-reference
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
       - name: Read-only Hestia dependency substitution
         uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
@@ -105,10 +100,10 @@ jobs:
           ref="path:$PWD#$PACKAGE"
           mkdir -p "$RUNNER_TEMP/evidence"
           test -s flake.lock
-          test -s deps.json
+          test -s nix/reproducibility-reference/deps.json
           # Prepare the dependency closure without compiling the application.
           nix build "$ref.mitmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
-          sha256sum flake.lock deps.json > "$RUNNER_TEMP/evidence/inputs.txt"
+          sha256sum flake.lock nix/reproducibility-reference/deps.json > "$RUNNER_TEMP/evidence/inputs.txt"
           # Limit concurrent fixed-output downloads to reduce Maven rate limiting.
           # Only retry an initial build with explicit HTTP 429 download evidence.
           # A compiler/test failure or hash mismatch is never an accepted retry.
@@ -158,11 +153,10 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: ${{ inputs.lock-artifact }}
-          path: ${{ inputs.flake-directory }}
+          path: nix/reproducibility-reference
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
       - name: Extract actual artifacts and verify producer manifests
         env:
-          LOCK_DIR: ${{ inputs.flake-directory }}
           EXPECTED_NAR: ${{ inputs.expected-nar }}
         run: |
           set -euo pipefail
@@ -177,7 +171,7 @@ jobs:
           PY
           python3 nix/reproducibility-reference/verify-outputs.py \
             evidence/builder-a evidence/builder-b \
-            --locks "$LOCK_DIR" --producer-run "$GITHUB_RUN_ID" --producer-commit "$GITHUB_SHA" \
+            --locks . --producer-run "$GITHUB_RUN_ID" --producer-commit "$GITHUB_SHA" \
             --receipt receipts/verification.json --report receipts/difference.html
           python3 - <<'PY'
           import json, os

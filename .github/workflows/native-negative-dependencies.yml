@@ -15,8 +15,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: nix/reproducibility-reference
-    steps:
+      steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
@@ -40,7 +39,7 @@ jobs:
           assert d["producer"]["commit"]==os.environ["GITHUB_SHA"]
           assert all(d["checks"].values())
           assert d["builders"]["a"]["observed_nar"]==d["builders"]["b"]["observed_nar"]
-          for name in ("flake.lock","deps.json"):
+          for name in ("flake.lock","nix/reproducibility-reference/deps.json"):
               assert hashlib.sha256(Path(name).read_bytes()).hexdigest()==d["lock_sha256"][name], name
           with open(os.environ["GITHUB_ENV"],"a") as env:
               env.write("EXPECTED_NAR="+d["builders"]["a"]["observed_nar"]+"\n")
@@ -57,7 +56,7 @@ jobs:
           out=$(nix build "path:$PWD#split" --no-link --no-update-lock-file --max-jobs 2 --option sandbox true --print-build-logs --print-out-paths)
           test "$(nix hash path --type sha256 "$out")" = "$EXPECTED_NAR"
           mkdir -p "$RUNNER_TEMP/negative-evidence"
-          cp deps.json "$RUNNER_TEMP/negative-evidence/original-deps.json"
+          cp nix/reproducibility-reference/deps.json "$RUNNER_TEMP/negative-evidence/original-deps.json"
       - name: Alter exactly one locked dependency
         env:
           TEST_CASE: ${{ matrix.case }}
@@ -66,9 +65,9 @@ jobs:
           python3 - <<'PY'
           import json, os, tomllib
           from pathlib import Path
-          p=Path("deps.json")
+          p=Path("nix/reproducibility-reference/deps.json")
           d=json.loads(p.read_text())
-          version=tomllib.loads(Path("split-project/gradle/libs.versions.toml").read_text())["versions"]["sqldelight"]
+          version=tomllib.loads(Path("nix/reproducibility-reference/split-project/gradle/libs.versions.toml").read_text())["versions"]["sqldelight"]
           entry=d["https://repo.maven.apache.org/maven2"][f"app/cash/sqldelight#async-extensions-jvm/{version}"]
           with open(os.environ["GITHUB_ENV"],"a") as env:
               env.write("DEPENDENCY_HASH="+entry["jar"]+"\n")
@@ -79,7 +78,7 @@ jobs:
               entry["jar"]="sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
           p.write_text(json.dumps(d,indent=1)+"\n")
           PY
-          cp deps.json "$RUNNER_TEMP/negative-evidence/altered-deps.json"
+          cp nix/reproducibility-reference/deps.json "$RUNNER_TEMP/negative-evidence/altered-deps.json"
       - name: Require expected rejection
         env:
           TEST_CASE: ${{ matrix.case }}

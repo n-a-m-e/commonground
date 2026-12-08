@@ -24,6 +24,10 @@
     wasmReference = pkgs.callPackage ./nix/wasm-reference/package.nix {
       src = wasm-template.outPath;
     };
+    # Experimental JVM conformance; not a production check until locks are reviewed.
+    split = pkgs.callPackage ./nix/reproducibility-reference/split-reference.nix {
+      src = ./nix/reproducibility-reference/split-project;
+    };
     # Only the files used by a component affect its Nix store path.
     catalogueFiles = pkgs.lib.fileset.unions [
       ./catalogue
@@ -138,7 +142,8 @@
   in {
     packages.${system} = {
       default = site;
-      inherit site documentation;
+      inherit site documentation split;
+      update-split-deps = split.mitmCache.updateScript;
       catalogue-json = catalogueJson;
       web = composeCatalogue;
       browser-smoke = browserSmoke;

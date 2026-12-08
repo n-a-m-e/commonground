@@ -11,8 +11,7 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: nix/reproducibility-reference
-    steps:
+      steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
@@ -36,7 +35,7 @@ jobs:
           assert d["producer"]["commit"]==os.environ["GITHUB_SHA"]
           assert all(d["checks"].values())
           assert d["builders"]["a"]["observed_nar"]==d["builders"]["b"]["observed_nar"]
-          for name in ("flake.lock","deps.json"):
+          for name in ("flake.lock","nix/reproducibility-reference/deps.json"):
               assert hashlib.sha256(Path(name).read_bytes()).hexdigest()==d["lock_sha256"][name], name
           with open(os.environ["GITHUB_ENV"],"a") as env:
               env.write("EXPECTED_NAR="+d["builders"]["a"]["observed_nar"]+"\n")
@@ -57,15 +56,15 @@ jobs:
           test "$(nix hash path --type sha256 "$baseline")" = "$EXPECTED_NAR"
           printf '%s\n' "$baseline" > "$RUNNER_TEMP/offline-evidence/baseline-path.txt"
           nix print-dev-env "$ref" --no-update-lock-file > "$RUNNER_TEMP/offline-env.sh"
-          cp -r split-project/. "$RUNNER_TEMP/offline-project/"
+          cp -r nix/reproducibility-reference/split-project/. "$RUNNER_TEMP/offline-project/"
           test ! -e "$RUNNER_TEMP/offline-project/.gradle"
-          sha256sum flake.lock deps.json > "$RUNNER_TEMP/offline-evidence/inputs.txt"
+          sha256sum flake.lock nix/reproducibility-reference/deps.json > "$RUNNER_TEMP/offline-evidence/inputs.txt"
       - name: Execute ordinary Gradle tasks with external networking disabled
         run: |
           set -euo pipefail
           # User/network namespaces allow local Ktor and Maven replay only.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          unshare --user --map-root-user --net -- /bin/bash "$PWD/check-offline-development.sh" "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/offline-evidence/developer.log"
+          unshare --user --map-root-user --net -- /bin/bash "$PWD/nix/reproducibility-reference/check-offline-development.sh" "$RUNNER_TEMP" 2>&1 | tee "$RUNNER_TEMP/offline-evidence/developer.log"
           sha256sum -c "$RUNNER_TEMP/offline-evidence/inputs.txt"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

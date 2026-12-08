@@ -3,6 +3,8 @@ on:
   push:
     branches: [COM-60-reproducibility-conformance]
     paths:
+      - 'flake.nix'
+      - 'flake.lock'
       - 'nix/reproducibility-reference/**'
       - '.github/workflows/reproducibility-split*.yml'
       - '.github/workflows/native-*.yml'
@@ -13,7 +15,6 @@ permissions:
 defaults:
   run:
     shell: bash
-    working-directory: nix/reproducibility-reference
 jobs:
   capture:
     runs-on: ubuntu-24.04
@@ -28,7 +29,8 @@ jobs:
           RECORDER: update-split-deps
         run: |
           set -euo pipefail
-          nix flake lock "path:$PWD"
+          git ls-files --error-unmatch flake.lock
+          test -s flake.lock
           python3 - <<'PY'
           import json
           d=json.load(open("flake.lock"))
@@ -53,14 +55,13 @@ jobs:
           # recording, not the security boundary of application compilation.
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           "$RUNNER_TEMP/gradle-updater"
-          python3 -c 'import json; d=json.load(open("deps.json")); assert any(not k.startswith("!") for k in d)'
-          sha256sum flake.lock deps.json
+          python3 -c 'import json; d=json.load(open("nix/reproducibility-reference/deps.json")); assert any(not k.startswith("!") for k in d)'
+          git diff --exit-code -- flake.lock
+          sha256sum flake.lock nix/reproducibility-reference/deps.json
       - uses: actions/upload-artifact@v4
         with:
           name: unreviewed-split-candidate-locks
-          path: |
-            nix/reproducibility-reference/flake.lock
-            nix/reproducibility-reference/deps.json
+          path: nix/reproducibility-reference/deps.json
           if-no-files-found: error
   relock:
     needs: capture
@@ -80,7 +81,7 @@ jobs:
           RECORDER: update-split-deps
         run: |
           set -euo pipefail
-          cp deps.json "$RUNNER_TEMP/first-deps.json"
+          cp nix/reproducibility-reference/deps.json "$RUNNER_TEMP/first-deps.json"
           cp flake.lock "$RUNNER_TEMP/first-flake.lock"
           # Nix may evaluate a lazily fetched tree before its physical store
           # path exists. The native updater bind-mounts the Nixpkgs source.
@@ -97,7 +98,8 @@ jobs:
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           "$RUNNER_TEMP/gradle-updater"
           cmp flake.lock "$RUNNER_TEMP/first-flake.lock"
-          diff -u "$RUNNER_TEMP/first-deps.json" deps.json
+          git diff --exit-code -- flake.lock
+          diff -u "$RUNNER_TEMP/first-deps.json" nix/reproducibility-reference/deps.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -107,10 +109,10 @@ jobs:
     needs: [capture, relock]
     uses: ./.github/workflows/native-independent-build.yml
     with:
-      flake-directory: nix/reproducibility-reference
       package: split
       lock-artifact: unreviewed-split-candidate-locks
       artifact-prefix: split
+      expected-nar: sha256-J6/hMywTIlB4KXqj6Hugf7K3GCxs8n5NjLuKdUUxqXY=
   offline:
     needs: verify-independent
     uses: ./.github/workflows/reproducibility-split-offline.yml

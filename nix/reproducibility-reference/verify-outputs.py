@@ -47,7 +47,7 @@ def inspect(directory, expected_inputs):
         },
     }, files
 
-lock_hashes = {name: sha(args.locks / name) for name in ("flake.lock", "deps.json")}
+lock_hashes = {name: sha(args.locks / name) for name in ("flake.lock", "nix/reproducibility-reference/deps.json")}
 expected_inputs = "".join(f"{digest}  {name}\n" for name, digest in lock_hashes.items())
 a, files_a = inspect(args.a, expected_inputs)
 b, files_b = inspect(args.b, expected_inputs)
