@@ -3,13 +3,19 @@ on:
   pull_request:
     paths:
       - 'nix/server/**'
+      - 'server/**'
+      - 'core/**'
+      - 'gradle/libs.versions.toml'
       - 'flake.nix'
       - 'flake.lock'
       - '.github/workflows/server-integration.yml'
   push:
-    branches: [main, COM-63-server-foundation]
+    branches: [main]
     paths:
       - 'nix/server/**'
+      - 'server/**'
+      - 'core/**'
+      - 'gradle/libs.versions.toml'
       - 'flake.nix'
       - 'flake.lock'
       - '.github/workflows/server-integration.yml'
@@ -34,11 +40,15 @@ jobs:
             system-features = nixos-test benchmark big-parallel kvm
       - name: Boot and test disposable NixOS server
         run: |
-          nix build .#server-integration --no-update-lock-file --option sandbox true --print-build-logs --out-link result-server
+          set -o pipefail
+          mkdir -p server-evidence
+          nix build .#server-integration --no-update-lock-file --option sandbox true --print-build-logs --out-link result-server 2>&1 | tee server-evidence/vm.log
           git diff --exit-code HEAD
-      - name: Upload test output
+          printf 'commit=%s\nresult=%s\n' "$(git rev-parse HEAD)" "$(readlink -f result-server)" > server-evidence/receipt.txt
+      - name: Upload test evidence
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: server-integration-output
-          path: result-server/
+          path: server-evidence/
           if-no-files-found: error
