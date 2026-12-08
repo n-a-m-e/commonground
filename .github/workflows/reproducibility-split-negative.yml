@@ -1,4 +1,4 @@
-name: COM-60 split SQLDelight dependency verification
+name: COM-60 split SQLDelight async dependency verification
 on:
   push:
     branches: [COM-60-reproducibility-conformance]
@@ -13,15 +13,15 @@ jobs:
   reject-sqldelight:
     uses: ./.github/workflows/native-negative-dependencies.yml
     with:
-      producer-run: 47991925047
+      producer-run: 47995194132
       lock-artifact: unreviewed-split-candidate-locks
       flake-directory: nix/reproducibility-reference
       package: split
-      artifact-prefix: split-sqldelight
+      artifact-prefix: split-sqldelight-async
       flake-sha256: ec8e1aaff0969faca875d2b6351f1280110be9c0d4715294ff4a93599a5a1228
-      deps-sha256: 4e06ccc6f714794ae2029b7b56f24f2be56a5d4ab946ad3e9dd36be593e5d57a
-      expected-nar: sha256-fI8wB7wzMJkWVM242ApgivwY9W43wv1xj/grAUyyuLE=
+      deps-sha256: 0cbafad52b2d2513c20ecdaec4f292e61bf246d37ec53f9c23e20ae1f0a503b6
+      expected-nar: sha256-62ZZVxNilpUz7hzeAj9IN6Xm+WcYkxqPB6htlA3fdHk=
       dependency-group: https://repo.maven.apache.org/maven2
-      dependency-key: app/cash/sqldelight#runtime-jvm/2.2.1
-      dependency-hash: sha256-WDv4XMkOa5t4Exw31RR5OjWIAXgul3kKx56Xy68Hu9E=
-      dependency-diagnostic: runtime-jvm-2.2.1
+      dependency-key: app/cash/sqldelight#async-extensions-jvm/2.2.1
+      dependency-hash: sha256-gljBnWFOHWRhZE7P3FGyWbZJZIQSEqBIi50S6YiN5O8=
+      dependency-diagnostic: async-extensions-jvm-2.2.1
