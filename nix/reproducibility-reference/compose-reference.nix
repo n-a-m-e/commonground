@@ -27,9 +27,7 @@ ktor.overrideAttrs (finalAttrs: previousAttrs: {
     t = p.read_text()
     anchor = '    id("org.jetbrains.kotlin.multiplatform")'
     assert t.count(anchor) == 1
-    p.write_text(t.replace(anchor, anchor + '''
-        id("org.jetbrains.compose") version "1.9.0"
-        id("org.jetbrains.kotlin.plugin.compose") version "2.2.20"'''))
+    p.write_text(t.replace(anchor, anchor + """\n    id(\"org.jetbrains.compose\") version \"1.9.0\"\n    id(\"org.jetbrains.kotlin.plugin.compose\") version \"2.2.20\""""))
     PY
     cat >> shared/build.gradle.kts <<'GRADLE'
 
