@@ -1,24 +1,119 @@
-name: COM-60 split Kotlin reference
+name: COM-60 split Kotlin conformance
 on:
   push:
     branches: [COM-60-reproducibility-conformance]
     paths:
-      - 'nix/reproducibility-reference/split-project/**'
-      - 'nix/reproducibility-reference/split-reference.nix'
-      - 'nix/reproducibility-reference/flake.nix'
-      - 'nix/reproducibility-reference/flake.lock'
-      - 'nix/reproducibility-reference/deps.json'
-      - '.github/workflows/native-independent-build.yml'
-      - '.github/workflows/reproducibility-split.yml'
-      - '.github/workflows/native-reference.yml'
+      - 'nix/reproducibility-reference/**'
+      - '.github/workflows/reproducibility-split*.yml'
+      - '.github/workflows/native-*.yml'
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
+defaults:
+  run:
+    shell: bash
+    working-directory: nix/reproducibility-reference
 jobs:
-  conformance:
-    uses: ./.github/workflows/native-reference.yml
+  capture:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Pin source and record candidate locks (network-enabled maintenance)
+        env:
+          RECORDER: update-split-deps
+        run: |
+          set -euo pipefail
+          nix flake lock "path:$PWD"
+          python3 - <<'PY'
+          import json
+          d=json.load(open("flake.lock"))
+          root=d["nodes"][d["root"]]["inputs"]
+          pkgs=d["nodes"][root["nixpkgs"]]["locked"]
+          assert pkgs["rev"]=="300bae71132bafa9129482de1f63f66e7dd22543"
+          assert pkgs["narHash"]=="sha256-OpLVlkJV/8YnjmtCma/727gBIw5EmNN7u3D4qMzB45c="
+          PY
+          # Nix may evaluate a lazily fetched tree before its physical store
+          # path exists. The native updater bind-mounts the Nixpkgs source.
+          nix flake archive --json --no-update-lock-file "path:$PWD" > "$RUNNER_TEMP/reference-inputs.json"
+          python3 - <<'PY'
+          import json, pathlib
+          d=json.load(open(__import__("os").environ["RUNNER_TEMP"]+"/reference-inputs.json"))
+          for name in ("nixpkgs",):
+              p=pathlib.Path(d["inputs"][name]["path"])
+              print(f"{name}: {p}")
+              assert p.is_dir(), f"Input not materialized: {p}"
+          PY
+          nix build "path:$PWD#$RECORDER" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
+          # The native updater's bubblewrap is for home isolation during
+          # recording, not the security boundary of application compilation.
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          "$RUNNER_TEMP/gradle-updater"
+          python3 -c 'import json; d=json.load(open("deps.json")); assert any(not k.startswith("!") for k in d)'
+          sha256sum flake.lock deps.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: unreviewed-split-candidate-locks
+          path: |
+            nix/reproducibility-reference/flake.lock
+            nix/reproducibility-reference/deps.json
+          if-no-files-found: error
+  relock:
+    needs: capture
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unreviewed-split-candidate-locks
+          path: nix/reproducibility-reference
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Record again from clean runner and compare
+        env:
+          RECORDER: update-split-deps
+        run: |
+          set -euo pipefail
+          cp deps.json "$RUNNER_TEMP/first-deps.json"
+          cp flake.lock "$RUNNER_TEMP/first-flake.lock"
+          # Nix may evaluate a lazily fetched tree before its physical store
+          # path exists. The native updater bind-mounts the Nixpkgs source.
+          nix flake archive --json --no-update-lock-file "path:$PWD" > "$RUNNER_TEMP/reference-inputs.json"
+          python3 - <<'PY'
+          import json, pathlib
+          d=json.load(open(__import__("os").environ["RUNNER_TEMP"]+"/reference-inputs.json"))
+          for name in ("nixpkgs",):
+              p=pathlib.Path(d["inputs"][name]["path"])
+              print(f"{name}: {p}")
+              assert p.is_dir(), f"Input not materialized: {p}"
+          PY
+          nix build "path:$PWD#$RECORDER" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          "$RUNNER_TEMP/gradle-updater"
+          cmp flake.lock "$RUNNER_TEMP/first-flake.lock"
+          diff -u "$RUNNER_TEMP/first-deps.json" deps.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: split-relock-result
+          path: nix/reproducibility-reference/deps.json
+  verify-independent:
+    needs: [capture, relock]
+    uses: ./.github/workflows/native-independent-build.yml
     with:
+      flake-directory: nix/reproducibility-reference
       package: split
-      recorder: update-split-deps
+      lock-artifact: unreviewed-split-candidate-locks
       artifact-prefix: split
+  offline:
+    needs: verify-independent
+    uses: ./.github/workflows/reproducibility-split-offline.yml
+  dependency-integrity:
+    needs: verify-independent
+    uses: ./.github/workflows/native-negative-dependencies.yml

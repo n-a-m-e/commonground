@@ -1,43 +1,6 @@
 name: Native negative dependency verification
 on:
   workflow_call:
-    inputs:
-      producer-run:
-        type: number
-        required: true
-      lock-artifact:
-        type: string
-        required: true
-      flake-directory:
-        type: string
-        required: true
-      package:
-        type: string
-        required: true
-      artifact-prefix:
-        type: string
-        required: true
-      flake-sha256:
-        type: string
-        required: true
-      deps-sha256:
-        type: string
-        required: true
-      expected-nar:
-        type: string
-        required: true
-      dependency-group:
-        type: string
-        required: true
-      dependency-key:
-        type: string
-        required: true
-      dependency-hash:
-        type: string
-        required: true
-      dependency-diagnostic:
-        type: string
-        required: true
 permissions:
   contents: read
   actions: read
@@ -52,17 +15,36 @@ jobs:
     defaults:
       run:
         shell: bash
-        working-directory: ${{ inputs.flake-directory }}
+        working-directory: nix/reproducibility-reference
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: ${{ inputs.lock-artifact }}
-          run-id: ${{ inputs.producer-run }}
-          github-token: ${{ github.token }}
-          path: ${{ inputs.flake-directory }}
+          name: unreviewed-split-candidate-locks
+          path: nix/reproducibility-reference
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: split-verification
+          path: ${{ runner.temp }}/reference-receipt
+      - name: Verify same-run receipt and exact input locks
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, json, os
+          from pathlib import Path
+          d=json.loads(Path(os.environ["RUNNER_TEMP"]+"/reference-receipt/verification.json").read_text())
+          assert d["result"]=="pass" and not d["release_authorized"]
+          assert d["producer"]["run_id"]==os.environ["GITHUB_RUN_ID"]
+          assert d["producer"]["commit"]==os.environ["GITHUB_SHA"]
+          assert all(d["checks"].values())
+          assert d["builders"]["a"]["observed_nar"]==d["builders"]["b"]["observed_nar"]
+          for name in ("flake.lock","deps.json"):
+              assert hashlib.sha256(Path(name).read_bytes()).hexdigest()==d["lock_sha256"][name], name
+          with open(os.environ["GITHUB_ENV"],"a") as env:
+              env.write("EXPECTED_NAR="+d["builders"]["a"]["observed_nar"]+"\n")
+          PY
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
       - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
         with:
@@ -70,33 +52,27 @@ jobs:
           upstream-cache-filter: true
           read-only: true
       - name: Verify exact input locks and positive control
-        env:
-          FLAKE_SHA: ${{ inputs.flake-sha256 }}
-          DEPS_SHA: ${{ inputs.deps-sha256 }}
-          PACKAGE: ${{ inputs.package }}
-          EXPECTED_NAR: ${{ inputs.expected-nar }}
         run: |
           set -euo pipefail
-          printf '%s  flake.lock\n%s  deps.json\n' "$FLAKE_SHA" "$DEPS_SHA" | sha256sum -c -
-          out=$(nix build "path:$PWD#$PACKAGE" --no-link --no-update-lock-file --max-jobs 2 --option sandbox true --print-build-logs --print-out-paths)
+          out=$(nix build "path:$PWD#split" --no-link --no-update-lock-file --max-jobs 2 --option sandbox true --print-build-logs --print-out-paths)
           test "$(nix hash path --type sha256 "$out")" = "$EXPECTED_NAR"
           mkdir -p "$RUNNER_TEMP/negative-evidence"
           cp deps.json "$RUNNER_TEMP/negative-evidence/original-deps.json"
       - name: Alter exactly one locked dependency
         env:
           TEST_CASE: ${{ matrix.case }}
-          DEPENDENCY_GROUP: ${{ inputs.dependency-group }}
-          DEPENDENCY_KEY: ${{ inputs.dependency-key }}
-          DEPENDENCY_HASH: ${{ inputs.dependency-hash }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
-          import json, os
+          import json, os, tomllib
           from pathlib import Path
           p=Path("deps.json")
           d=json.loads(p.read_text())
-          entry=d[os.environ["DEPENDENCY_GROUP"]][os.environ["DEPENDENCY_KEY"]]
-          assert entry["jar"] == os.environ["DEPENDENCY_HASH"]
+          version=tomllib.loads(Path("split-project/gradle/libs.versions.toml").read_text())["versions"]["sqldelight"]
+          entry=d["https://repo.maven.apache.org/maven2"][f"app/cash/sqldelight#async-extensions-jvm/{version}"]
+          with open(os.environ["GITHUB_ENV"],"a") as env:
+              env.write("DEPENDENCY_HASH="+entry["jar"]+"\n")
+              env.write(f"DIAGNOSTIC=async-extensions-jvm-{version}\n")
           if os.environ["TEST_CASE"]=="missing":
               del entry["jar"]
           else:
@@ -107,9 +83,6 @@ jobs:
       - name: Require expected rejection
         env:
           TEST_CASE: ${{ matrix.case }}
-          PACKAGE: ${{ inputs.package }}
-          DIAGNOSTIC: ${{ inputs.dependency-diagnostic }}
-          DEPENDENCY_HASH: ${{ inputs.dependency-hash }}
         run: |
           set -euo pipefail
           # A wrong hash changes the fixed-output store path, so Hestia
@@ -117,7 +90,7 @@ jobs:
           # Retry only external rate limiting, never a functional failure.
           log="$RUNNER_TEMP/negative-evidence/negative.log"
           for attempt in 1 2 3; do
-            if nix build "path:$PWD#$PACKAGE" --no-link --no-update-lock-file --max-jobs 2 --option sandbox true --print-build-logs > "$log" 2>&1; then
+            if nix build "path:$PWD#split" --no-link --no-update-lock-file --max-jobs 2 --option sandbox true --print-build-logs > "$log" 2>&1; then
               echo "Invalid dependency input unexpectedly built" >&2
               exit 1
             fi
@@ -144,6 +117,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: ${{ inputs.artifact-prefix }}-negative-${{ matrix.case }}
+          name: split-sqldelight-async-negative-${{ matrix.case }}
           path: ${{ runner.temp }}/negative-evidence/
           if-no-files-found: error
