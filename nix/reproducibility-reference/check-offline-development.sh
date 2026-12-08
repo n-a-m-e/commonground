@@ -87,3 +87,32 @@ for module in core client server; do
 done
 cp client/build/reference-renders/*.png "$root/offline-evidence/"
 printf 'Offline Gradle development: all required tests and matching JAR/PNG bytes; no external networking.\n'
+
+# Negative control: change only the historical schema snapshot. Do not force
+# task execution: the declared .db inputs must invalidate the previous check.
+(
+    snapshot=client/src/commonMain/sqldelight/databases/1.db
+    original="$root/offline-evidence/original-schema.db"
+    log="$root/offline-evidence/schema-negative.log"
+    cp "$snapshot" "$original"
+    trap 'cp "$original" "$snapshot"' EXIT
+    python3 - "$snapshot" <<'PY'
+import sqlite3, sys
+with sqlite3.connect(sys.argv[1]) as db:
+    db.execute("ALTER TABLE note ADD COLUMN unexpected_verification_column TEXT")
+    assert db.execute("PRAGMA integrity_check").fetchone() == ("ok",)
+PY
+    if gradle :client:verifyCommonMainReferenceDatabaseMigration > "$log" 2>&1; then
+        cat "$log"
+        echo 'Native verifier unexpectedly accepted inconsistent historical schema' >&2
+        exit 1
+    fi
+    cat "$log"
+    grep -F 'Error migrating from 1.db, fresh database looks different from migration database:' "$log"
+    grep -F 'unexpected_verification_column' "$log"
+    cp "$original" "$snapshot"
+    cmp "$original" "$snapshot"
+    gradle :client:verifyCommonMainReferenceDatabaseMigration --rerun-tasks
+    test -f client/build/tmp/verifyCommonMainReferenceDatabaseMigration/success.txt
+    echo 'Native migration verifier rejected changed snapshot and accepted restored original'
+)
