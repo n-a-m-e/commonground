@@ -1,24 +1,13 @@
-name: COM-60 native Wasm regression verification
+name: COM-60 native build verification
 on:
   push:
     branches: [COM-60-reproducibility-conformance]
-    paths:
-      - 'nix/wasm-build.nix'
-      - 'nix/wasm-config.nix'
-      - 'nix/wasm-tools.gradle.kts'
-      - 'gradle/libs.versions.toml'
-      - 'nix/compose-catalogue/**'
-      - 'nix/wasm-reference/**'
-      - 'nix/update-npm-lock.sh'
-      - 'nix/update-locks.sh'
-      - 'nix/check-maven-lock.py'
-      - 'flake.nix'
-      - '.github/workflows/reproducibility-wasm-cache.yml'
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
-  verify:
+  wasm:
     if: github.ref == 'refs/heads/COM-60-reproducibility-conformance'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -65,19 +54,17 @@ jobs:
           sha256sum -c "$evidence/inputs.txt"
           git diff --exit-code HEAD
           echo "Native Wasm regression: both npm tasks executed, expected distributions and browser checks passed"
-      - name: Verify explicit native maintenance using shared source and policy
-        env:
-          USE_BWRAP: '0'
-        run: |
-          set -euo pipefail
-          evidence="$RUNNER_TEMP/npm-evidence"
-          # Explicit one-time conformance exercise, not permanent recording in normal CI.
-          nix run .#update-locks --no-update-lock-file -- all 2>&1 | tee "$evidence/maintenance.log"
-          sha256sum -c "$evidence/inputs.txt"
-          git diff --exit-code HEAD
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: native-wasm-regression-evidence
           path: ${{ runner.temp }}/npm-evidence/
           if-no-files-found: error
+  verify-independent:
+    uses: ./.github/workflows/native-independent-build.yml
+  offline:
+    needs: verify-independent
+    uses: ./.github/workflows/reproducibility-split-offline.yml
+  dependency-integrity:
+    needs: verify-independent
+    uses: ./.github/workflows/native-negative-dependencies.yml

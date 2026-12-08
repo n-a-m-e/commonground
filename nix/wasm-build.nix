@@ -23,8 +23,6 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
   gradleFlags = [
     "--stacktrace" "--no-configuration-cache" "--no-build-cache"
     "-Porg.gradle.java.installations.auto-download=false"
-    "-Dorg.gradle.java.home=${jdk}"
-    "-Pkotlin.js.nodeJsToolchainMode=preinstalled"
     "-Pkotlin.js.nodeJsToolchainPreinstalledExecutable=${nodejs}/bin/node"
   ];
   postPatch = ''

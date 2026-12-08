@@ -3,25 +3,35 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: Dependency target
+        description: Dependency target (all = both Wasm builds; split = JVM reference)
         type: choice
-        options: [all, web, reference]
+        options: [all, web, reference, split]
         default: all
       gradle_only:
-        description: Refresh only Maven dependency recording
+        description: Refresh only Maven recording (split is always Maven-only)
+        type: boolean
+        default: false
+      require_unchanged:
+        description: Require regenerated lock bytes to match committed inputs
         type: boolean
         default: false
   pull_request:
     paths:
       - 'nix/update-locks.sh'
       - 'nix/update-npm-lock.sh'
+      - 'nix/wasm-config.nix'
+      - 'nix/wasm-tools.gradle.kts'
+      - 'nix/check-maven-lock.py'
       - 'flake.nix'
       - '.github/workflows/dependency-maintenance.yml'
   push:
-    branches: [main]
+    branches: [main, COM-60-reproducibility-conformance]
     paths:
       - 'nix/update-locks.sh'
       - 'nix/update-npm-lock.sh'
+      - 'nix/wasm-config.nix'
+      - 'nix/wasm-tools.gradle.kts'
+      - 'nix/check-maven-lock.py'
       - 'flake.nix'
       - '.github/workflows/dependency-maintenance.yml'
 permissions:
@@ -32,7 +42,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
@@ -50,12 +60,12 @@ jobs:
           git add -N gradle/maintenance-untracked-test.txt
           nix run .#update-locks --no-update-lock-file -- --check-source
   refresh:
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.target != 'split'
     needs: source-selection
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
@@ -68,8 +78,13 @@ jobs:
         env:
           TARGET: ${{ inputs.target }}
           GRADLE_ONLY: ${{ inputs.gradle_only }}
+          REQUIRE_UNCHANGED: ${{ inputs.require_unchanged }}
           USE_BWRAP: '0'
         run: |
+          set -euo pipefail
+          if [[ "$REQUIRE_UNCHANGED" == true ]]; then
+            sha256sum flake.lock gradle/libs.versions.toml nix/{compose-catalogue,wasm-reference}/{deps.json,npm/package-lock.json,npm/cache.hash} > "$RUNNER_TEMP/recording-inputs.txt"
+          fi
           args=("$TARGET")
           if [[ "$GRADLE_ONLY" == true ]]; then args+=(--gradle-only); fi
           nix run .#update-locks --no-update-lock-file -- "${args[@]}"
@@ -80,9 +95,15 @@ jobs:
           nix run .#review-dates --no-update-lock-file
           nix build .#site --no-update-lock-file --out-link result-site
           nix run .#browser-smoke --no-update-lock-file -- result-site
+          reference=$(nix build .#wasm-reference --no-update-lock-file --no-link --print-out-paths)
+          nix run .#browser-smoke --no-update-lock-file -- "$reference"
+          if [[ "${{ inputs.require_unchanged }}" == true ]]; then
+            sha256sum -c "$RUNNER_TEMP/recording-inputs.txt"
+            git diff --exit-code HEAD
+          fi
           git rev-parse HEAD > candidate-base.txt
       - name: Publish reviewed-by-CI candidate files for human review
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: verified-dependency-lock-candidates
           path: |
@@ -96,3 +117,71 @@ jobs:
             nix/compose-catalogue/npm/package-lock.json
             nix/compose-catalogue/npm/cache.hash
           if-no-files-found: error
+  record:
+    if: github.event_name == 'workflow_dispatch' && inputs.target == 'split' && github.ref == 'refs/heads/COM-60-reproducibility-conformance'
+    needs: source-selection
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        recorder: [a, b]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Record candidate using native updater
+        env:
+          REQUIRE_UNCHANGED: ${{ inputs.require_unchanged }}
+        run: |
+          set -euo pipefail
+          git ls-files --error-unmatch flake.lock nix/reproducibility-reference/deps.json
+          # Materialise the lazy source before the updater bind-mounts it.
+          nix flake archive --no-update-lock-file "path:$PWD"
+          nix build "path:$PWD#update-split-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          "$RUNNER_TEMP/gradle-updater"
+          python3 nix/check-maven-lock.py nix/reproducibility-reference/deps.json
+          git diff --exit-code -- flake.lock
+          if [[ "$REQUIRE_UNCHANGED" == true ]]; then
+            git diff --exit-code HEAD
+          fi
+          sha256sum flake.lock nix/reproducibility-reference/deps.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: split-candidate-${{ matrix.recorder }}
+          path: nix/reproducibility-reference/deps.json
+          if-no-files-found: error
+  compare:
+    needs: record
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: split-candidate-a
+          path: candidate-a
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: split-candidate-b
+          path: candidate-b
+      - name: Require independently recorded manifests to match
+        run: |
+          set -euo pipefail
+          cmp candidate-a/deps.json candidate-b/deps.json
+          sha256sum candidate-a/deps.json candidate-b/deps.json
+  verify-independent:
+    needs: compare
+    uses: ./.github/workflows/native-independent-build.yml
+    with:
+      lock-artifact: split-candidate-a
+  offline:
+    needs: verify-independent
+    uses: ./.github/workflows/reproducibility-split-offline.yml
+    with:
+      lock-artifact: split-candidate-a
+  dependency-integrity:
+    needs: verify-independent
+    uses: ./.github/workflows/native-negative-dependencies.yml
+    with:
+      lock-artifact: split-candidate-a
