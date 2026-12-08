@@ -58,6 +58,13 @@
       src = webSource;
       lockDir = ./nix/compose-catalogue;
     };
+    # One native recorded Maven closure and npm cache; independent packaging tasks.
+    webConformance = pkgs.callPackage ./nix/wasm-build.nix {
+      src = webSource;
+      lockDir = ./nix/compose-catalogue;
+      conformance = true;
+      dependencyCache = composeCatalogue.mitmCache;
+    };
     sourceRevision = if self ? rev then self.rev else self.dirtyRev or "local build";
     docs = import ./nix/documentation.nix {
       inherit pkgs;
@@ -100,6 +107,8 @@
     site = pkgs.runCommand "commonground-pages" { nativeBuildInputs = [ pkgs.python312 ]; inherit sourceRevision; } ''
       mkdir -p "$out"
       cp -r ${composeCatalogue}/. "$out/"
+      test ! -e "$out/sql-probe"
+      test ! -e "$out/sqlprobe.mjs"
       test ! -e "$out/features"
       mkdir "$out/features"
       cp -r ${documentation}/. "$out/features/"
@@ -171,6 +180,7 @@
       verify-build = verifyBuild;
       inherit (pkgs) prefetch-npm-deps;
       compose-catalogue = composeCatalogue;
+      web-conformance = webConformance;
       wasm-reference = wasmReference;
       wasm-reference-deps-update = wasmReference.mitmCache.updateScript;
       gradle-deps-update = composeCatalogue.mitmCache.updateScript;
@@ -182,6 +192,7 @@
       catalogue = catalogueJson;
       documentation = documentation;
       web = composeCatalogue;
+      web-conformance = webConformance;
       dependency-locks = lockCheck;
       schema = docs.schemaCheck;
       structure = structureCheck;

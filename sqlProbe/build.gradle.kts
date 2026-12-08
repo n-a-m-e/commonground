@@ -23,6 +23,7 @@ kotlin {
         }
         wasmJsMain.dependencies {
             implementation(libs.sqldelight.web.worker.driver)
+            implementation(libs.kotlinx.browser)
             // The worker is a classic script asset, not an importable JS module.
             // Nix fetches its exact pinned upstream source separately.
             npm("sql.js", libs.versions.sqlJs.get())

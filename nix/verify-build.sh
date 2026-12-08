@@ -61,7 +61,17 @@ site)
     # Shared sandbox, catalogue and browser gate for committed or recorded locks.
     [[ "$PACKAGE" == web ]]
     bash nix/retry-nix-build.sh "$evidence/flake-check.log" nix flake check --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
+    # Both outputs must consume precisely the same locked dependency closures.
+    for cache in mitmCache npmCache; do
+      test "$(nix eval --raw --no-update-lock-file ".#web.$cache.outPath")" = "$(nix eval --raw --no-update-lock-file ".#web-conformance.$cache.outPath")"
+    done
     web=$(nix build .#web --no-link --no-update-lock-file --print-out-paths)
+    conformance=$(nix build .#web-conformance --no-link --no-update-lock-file --print-out-paths)
+    test -s "$conformance/core-tests.txt"
+    test ! -e "$web/sql-probe"
+    nix hash path --type sha256 "$conformance" | tee "$evidence/conformance-nar.txt"
+    cp "$conformance/core-tests.txt" "$evidence/core-tests.txt"
+    nix run .#browser-smoke --no-update-lock-file -- "$conformance" --sql-probe 2>&1 | tee "$evidence/sql-probe-browser.log"
     reference=$(nix build .#wasm-reference --no-link --no-update-lock-file --print-out-paths)
     nix hash path --type sha256 "$web" | tee "$evidence/web-nar.txt"
     nix hash path --type sha256 "$reference" | tee "$evidence/reference-nar.txt"

@@ -82,7 +82,7 @@ jobs:
   refresh:
     # One explicit pilot relock; remove this condition after candidate review.
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.target != 'split') || (github.event_name == 'push' && github.ref == 'refs/heads/COM-60-shared-layout' && github.event.head_commit.message == 'COM-60: isolate SQLDelight worker assets from native import maps')
+      (github.event_name == 'workflow_dispatch' && inputs.target != 'split') || (github.event_name == 'push' && github.ref == 'refs/heads/COM-60-shared-layout' && github.event.head_commit.message == 'COM-60: fix browser dependency and separate conformance outputs')
     needs: source-selection
     runs-on: ubuntu-24.04
     timeout-minutes: 90

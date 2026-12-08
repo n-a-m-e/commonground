@@ -1,6 +1,7 @@
 # Native Nixpkgs Gradle and NPM dependency caches for both Kotlin/Wasm builds.
 { lib, stdenvNoCC, fetchNpmDeps, fetchurl, gradle, jdk, python312, nodejs,
-  binaryen, callPackage, src, lockDir, reference ? false }:
+  binaryen, callPackage, src, lockDir, reference ? false,
+  conformance ? false, dependencyCache ? null }:
 let
   wasmConfig = callPackage ./wasm-config.nix { inherit nodejs binaryen; };
   depsFile = lockDir + "/deps.json";
@@ -19,16 +20,21 @@ let
   };
   dist = "webApp/build/dist/wasmJs/productionExecutable";
   module = if reference then "reference" else "commonground";
-  task = if reference then ":webApp:wasmJsBrowserDistribution" else ":webApp:wasmJsBrowserDistribution :core:jvmTest :sqlProbe:wasmJsBrowserDistribution";
+  webTask = ":webApp:wasmJsBrowserDistribution";
+  testTasks = ":core:jvmTest :sqlProbe:wasmJsBrowserDistribution";
+  recordingTasks = webTask + lib.optionalString (!reference) (" " + testTasks);
+  task = if conformance then testTasks else webTask;
 in stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = if reference then "commonground-wasm-reference-npm" else "commonground-compose-catalogue";
+  pname = if reference then "commonground-wasm-reference-npm" else if conformance then "commonground-web-conformance" else "commonground-compose-catalogue";
   version = "0.1.0";
   inherit src;
   nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ];
-  mitmCache = gradle.fetchDeps { pkg = finalAttrs.finalPackage; data = depsFile; };
+  mitmCache = if dependencyCache != null then dependencyCache else
+    gradle.fetchDeps { pkg = finalAttrs.finalPackage; data = depsFile; };
   passthru = { inherit npmCache; };
   gradleBuildTask = task;
-  gradleUpdateTask = task;
+  # The normal package records the entire workspace once, including test tasks.
+  gradleUpdateTask = recordingTasks;
   gradleFlags = [
     "--stacktrace" "--no-configuration-cache" "--no-build-cache"
     "-Porg.gradle.java.installations.auto-download=false"
@@ -61,13 +67,17 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
   installPhase = ''
     runHook preInstall
     cmp kotlin-js-store/wasm/package-lock.json "${npmLock}"
-    test -s ${dist}/index.html
-    test -s ${dist}/${module}.mjs
-    test -s ${dist}/importmap-loader.js
-    find ${dist} -type f -name '*.wasm' -print -quit | grep -q .
     mkdir -p "$out"
-    cp -r ${dist}/. "$out/"
-    ${lib.optionalString (!reference) ''
+    ${lib.optionalString (!conformance) ''
+      test -s ${dist}/index.html
+      test -s ${dist}/${module}.mjs
+      test -s ${dist}/importmap-loader.js
+      find ${dist} -type f -name '*.wasm' -print -quit | grep -q .
+      cp -r ${dist}/. "$out/"
+      test ! -e "$out/sql-probe"
+      test ! -e "$out/sqlprobe.mjs"
+    ''}
+    ${lib.optionalString conformance ''
       # Require actual application tests, not merely a successful Gradle invocation.
       python3 - <<'PY'
 import xml.etree.ElementTree as ET
@@ -78,8 +88,10 @@ for name in ("commonground.catalogue.CatalogueModelTest", "commonground.model.Co
     assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
 print("Actual CommonGround core: 8 tests executed, no failures/errors/skips")
 PY
+      test -s sqlProbe/build/dist/wasmJs/productionExecutable/sqlprobe.mjs
       mkdir -p "$out/sql-probe"
       cp -r sqlProbe/build/dist/wasmJs/productionExecutable/. "$out/sql-probe/"
+      printf '%s\n' '8 actual CommonGround core tests passed' > "$out/core-tests.txt"
       # Use the exact upstream worker protocol and npm-locked SQL.js binary.
       # Classic worker needs explicit local loading, not a document import map.
       python3 ${./prepare-sql-worker.py} ${sqlWorker} build/wasm/node_modules "$out/sql-probe"
