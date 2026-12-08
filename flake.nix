@@ -138,6 +138,8 @@
   in {
     packages.${system} = {
       default = site;
+      # Explicit VM target: separate from static Pages checks.
+      server-integration = pkgs.testers.runNixOSTest (import ./nix/server/tests/integration.nix);
       inherit site documentation;
       catalogue-json = catalogueJson;
       web = composeCatalogue;
@@ -150,6 +152,7 @@
       wasm-reference-deps-update = wasmReference.mitmCache.updateScript;
       gradle-deps-update = composeCatalogue.mitmCache.updateScript;
     };
+    nixosModules.server = import ./nix/server/default.nix;
     devShells.${system} = {
       default = updateShell;
     };
