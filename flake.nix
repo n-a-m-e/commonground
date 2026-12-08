@@ -42,8 +42,10 @@
     webSource = pkgs.lib.fileset.toSource {
       root = ./.;
       fileset = pkgs.lib.fileset.unions [
-        ./src
         ./core
+        ./shared
+        ./webApp
+        ./sqlProbe
         ./gradle
         ./build.gradle.kts
         ./settings.gradle.kts

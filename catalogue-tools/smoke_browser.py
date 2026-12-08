@@ -37,6 +37,18 @@ with tempfile.TemporaryDirectory() as directory:
             page.locator("canvas").first.wait_for(state="visible", timeout=60_000)
             page.wait_for_timeout(1000)
             assert not errors, errors
+            if (Path(sys.argv[1]) / "sql-probe/index.html").is_file():
+                # This is an actual browser worker test, not a JVM mock. No external assets.
+                probe = browser.new_page()
+                probe.on("pageerror", lambda error: errors.append(str(error)))
+                probe.on("response", lambda response: errors.append(f"{response.status}: {response.url}")
+                    if response.status >= 400 and not response.url.endswith("/favicon.ico") else None)
+                probe.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url) else route.abort())
+                probe.goto(url + "sql-probe/")
+                probe.wait_for_function("['pass', 'fail'].includes(document.documentElement.dataset.sqlProbe)", timeout=60000)
+                assert probe.evaluate("document.documentElement.dataset.sqlProbe") == "pass", errors
+                assert not errors, errors
+                print("Bundler-free SQLDelight worker: create, insert, ordered query, rollback and Flow query passed")
             browser.close()
     finally:
         server.shutdown()

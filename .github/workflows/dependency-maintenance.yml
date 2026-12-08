@@ -23,12 +23,14 @@ on:
       - 'nix/wasm-tools.gradle.kts'
       - 'nix/check-locks.py'
       - 'nix/verify-build.sh'
+      - 'nix/wasm-build.nix'
+      - 'nix/prepare-sql-worker.py'
       - 'nix/retry-nix-build.sh'
       - '.github/actions/setup-nix/action.yml'
       - 'flake.nix'
       - '.github/workflows/dependency-maintenance.yml'
   push:
-    branches: [main, COM-60-reproducibility-conformance, COM-60-module-layout]
+    branches: [main, COM-60-reproducibility-conformance, COM-60-module-layout, COM-60-shared-layout]
     paths:
       - 'nix/update-locks.sh'
       - 'nix/update-npm-lock.sh'
@@ -36,6 +38,8 @@ on:
       - 'nix/wasm-tools.gradle.kts'
       - 'nix/check-locks.py'
       - 'nix/verify-build.sh'
+      - 'nix/wasm-build.nix'
+      - 'nix/prepare-sql-worker.py'
       - 'nix/retry-nix-build.sh'
       - '.github/actions/setup-nix/action.yml'
       - 'flake.nix'
@@ -78,7 +82,7 @@ jobs:
   refresh:
     # One explicit pilot relock; remove this condition after candidate review.
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.target != 'split') || (github.event_name == 'push' && github.ref == 'refs/heads/COM-60-module-layout' && github.event.head_commit.message == 'COM-60: record module-layout dependency candidates')
+      (github.event_name == 'workflow_dispatch' && inputs.target != 'split') || (github.event_name == 'push' && github.ref == 'refs/heads/COM-60-shared-layout' && github.event.head_commit.message == 'COM-60: test standard shared layout and SQLDelight browser probe')
     needs: source-selection
     runs-on: ubuntu-24.04
     timeout-minutes: 90
