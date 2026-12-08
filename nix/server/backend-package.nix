@@ -35,7 +35,7 @@
     mkdir -p "$out/lib" "$out/bin"
     cp server/build/install/commonground-server/lib/*.jar "$out/lib/"
     makeWrapper ${jdk}/bin/java "$out/bin/commonground-server" \
-      --add-flags "-cp $out/lib/* commonground.server.MainKt"
+      --add-flags "-cp '$out/lib/*' commonground.server.MainKt"
     python3 - "$out/lib" <<'PY'
     import pathlib, sys, zipfile
     for p in pathlib.Path(sys.argv[1]).glob("*.jar"):
