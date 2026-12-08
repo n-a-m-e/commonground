@@ -9,109 +9,17 @@ on:
       - 'nix/reproducibility-reference/deps.json'
       - 'nix/reproducibility-reference/verify-outputs.py'
       - '.github/workflows/native-independent-build.yml'
+      - '.github/workflows/native-reference.yml'
       - '.github/workflows/reproducibility-nixpkgs.yml'
   workflow_dispatch:
 permissions:
   contents: read
   actions: read
-defaults:
-  run:
-    shell: bash
-    working-directory: nix/reproducibility-reference
 jobs:
-  capture:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
-      - name: Pin source and record candidate locks (network-enabled maintenance)
-        run: |
-          set -euo pipefail
-          nix flake lock "path:$PWD"
-          python3 - <<'PY'
-          import json
-          d=json.load(open("flake.lock"))
-          root=d["nodes"][d["root"]]["inputs"]
-          pkgs=d["nodes"][root["nixpkgs"]]["locked"]
-          fixture=d["nodes"][root["fixture-source"]]["locked"]
-          assert pkgs["rev"]=="300bae71132bafa9129482de1f63f66e7dd22543"
-          assert pkgs["narHash"]=="sha256-OpLVlkJV/8YnjmtCma/727gBIw5EmNN7u3D4qMzB45c="
-          assert fixture["rev"]=="7218ea9ffdf675f3bd331986421fbafae29b54ef"
-          assert fixture["narHash"]=="sha256-WpTKyfzx1e+dc8oPF3QL+7wvChLu/iiHt1ZqwFmFAAc="
-          PY
-          # Nix may evaluate a lazily fetched tree before its physical store
-          # path exists. The native updater bind-mounts the Nixpkgs source.
-          nix flake archive --json --no-update-lock-file "path:$PWD" > "$RUNNER_TEMP/reference-inputs.json"
-          python3 - <<'PY'
-          import json, pathlib
-          d=json.load(open(__import__("os").environ["RUNNER_TEMP"]+"/reference-inputs.json"))
-          for name in ("nixpkgs","fixture-source"):
-              p=pathlib.Path(d["inputs"][name]["path"])
-              print(f"{name}: {p}")
-              assert p.is_dir(), f"Input not materialized: {p}"
-          PY
-          nix build "path:$PWD#update-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
-          # The native updater's bubblewrap is for home isolation during
-          # recording, not the security boundary of application compilation.
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          "$RUNNER_TEMP/gradle-updater"
-          python3 -c 'import json; d=json.load(open("deps.json")); assert any(not k.startswith("!") for k in d)'
-          sha256sum flake.lock deps.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: unreviewed-native-candidate-locks
-          path: |
-            nix/reproducibility-reference/flake.lock
-            nix/reproducibility-reference/deps.json
-          if-no-files-found: error
-  relock:
-    needs: capture
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v4
-        with:
-          name: unreviewed-native-candidate-locks
-          path: nix/reproducibility-reference
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
-      - name: Record again from clean runner and compare
-        run: |
-          set -euo pipefail
-          cp deps.json "$RUNNER_TEMP/first-deps.json"
-          cp flake.lock "$RUNNER_TEMP/first-flake.lock"
-          # Nix may evaluate a lazily fetched tree before its physical store
-          # path exists. The native updater bind-mounts the Nixpkgs source.
-          nix flake archive --json --no-update-lock-file "path:$PWD" > "$RUNNER_TEMP/reference-inputs.json"
-          python3 - <<'PY'
-          import json, pathlib
-          d=json.load(open(__import__("os").environ["RUNNER_TEMP"]+"/reference-inputs.json"))
-          for name in ("nixpkgs","fixture-source"):
-              p=pathlib.Path(d["inputs"][name]["path"])
-              print(f"{name}: {p}")
-              assert p.is_dir(), f"Input not materialized: {p}"
-          PY
-          nix build "path:$PWD#update-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
-          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          "$RUNNER_TEMP/gradle-updater"
-          cmp flake.lock "$RUNNER_TEMP/first-flake.lock"
-          diff -u "$RUNNER_TEMP/first-deps.json" deps.json
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: native-relock-result
-          path: nix/reproducibility-reference/deps.json
-  verify-independent:
-    needs: [capture, relock]
-    uses: ./.github/workflows/native-independent-build.yml
+  conformance:
+    uses: ./.github/workflows/native-reference.yml
     with:
-      flake-directory: nix/reproducibility-reference
       package: reference
-      lock-artifact: unreviewed-native-candidate-locks
+      recorder: update-deps
       artifact-prefix: native
       expected-nar: sha256-b+DXhqhPhq2QtMmiK6CVSKqlxxduBaObPh2azxAOoZ0=

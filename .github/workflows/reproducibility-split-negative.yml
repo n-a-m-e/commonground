@@ -1,0 +1,26 @@
+name: COM-60 split Compose dependency verification
+on:
+  push:
+    branches: [COM-60-reproducibility-conformance]
+    paths:
+      - '.github/workflows/reproducibility-split-negative.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  reject-compose:
+    uses: ./.github/workflows/native-negative-dependencies.yml
+    with:
+      producer-run: 47964879423
+      lock-artifact: unreviewed-split-candidate-locks
+      flake-directory: nix/reproducibility-reference
+      package: split
+      artifact-prefix: split-compose
+      flake-sha256: ec8e1aaff0969faca875d2b6351f1280110be9c0d4715294ff4a93599a5a1228
+      deps-sha256: da4d91195c003f8d1141c44be8297f7d38d4ffa60e8adfd2ace7aaa769f0a494
+      expected-nar: sha256-G3Y/6n6Yl00fYoy13oxhwDX+li1oxfi85QjJZKnPsTo=
+      dependency-group: https://repo.maven.apache.org/maven2
+      dependency-key: org/jetbrains/compose/ui#ui-desktop/1.9.0
+      dependency-hash: sha256-c5clOZPo1RLGE7dyOeIOUFLaghj2sLZMzeLDexS1QNw=
+      dependency-diagnostic: ui-desktop
