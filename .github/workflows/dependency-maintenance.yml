@@ -30,7 +30,7 @@ on:
       - 'flake.nix'
       - '.github/workflows/dependency-maintenance.yml'
   push:
-    branches: [main, COM-60-shared-layout]
+    branches: [main, COM-60-shared-layout, COM-60-matrix-probe]
     paths:
       - 'nix/update-locks.sh'
       - 'nix/update-npm-lock.sh'
@@ -80,7 +80,9 @@ jobs:
             nix run .#update-locks --no-update-lock-file -- --check-source
           fi
   refresh:
-    if: github.event_name == 'workflow_dispatch' && inputs.target != 'split'
+    # Isolated initial recording; delete after reviewed candidate adoption.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.target != 'split') || (github.event_name == 'push' && github.ref == 'refs/heads/COM-60-matrix-probe' && github.event.head_commit.message == 'COM-60: add isolated Trixnity JVM and Wasm conformance')
     needs: source-selection
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -97,8 +99,8 @@ jobs:
           cache: read-only
       - name: Record candidate dependency locks
         env:
-          TARGET: ${{ inputs.target }}
-          GRADLE_ONLY: ${{ inputs.gradle_only }}
+          TARGET: ${{ github.event_name == 'push' && 'web' || inputs.target }}
+          GRADLE_ONLY: ${{ inputs.gradle_only || false }}
           REQUIRE_UNCHANGED: ${{ inputs.require_unchanged }}
           USE_BWRAP: '0'
         run: |

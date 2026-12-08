@@ -25,7 +25,7 @@ repo="$(git rev-parse --show-toplevel)"
 cd "$repo"
 # Nix Git flakes include tracked working-tree files, not untracked files.
 # Fail explicitly instead of silently omitting new dependency inputs.
-paths=(core shared webApp sqlProbe gradle build.gradle.kts settings.gradle.kts gradle.properties)
+paths=(core shared webApp sqlProbe matrixProbe gradle build.gradle.kts settings.gradle.kts gradle.properties)
 if [[ "$target" == split && "$check_only" == false ]]; then
     paths=(nix/reproducibility-reference/split-project gradle)
     untracked="$(git ls-files --others --exclude-standard -- "${paths[@]}")"

@@ -29,4 +29,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "commonground"
 
-include(":core", ":shared", ":webApp", ":sqlProbe")
+include(":core", ":shared", ":webApp", ":sqlProbe", ":matrixProbe")

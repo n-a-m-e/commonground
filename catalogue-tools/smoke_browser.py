@@ -24,7 +24,16 @@ with tempfile.TemporaryDirectory() as directory:
                 f"{response.status}: {response.url}") if response.status >= 400
                 and not response.url.endswith("/favicon.ico") else None)
             url = f"http://127.0.0.1:{server.server_port}/commonground/"
-            if sys.argv[2:] == ["--sql-probe"]:
+            if sys.argv[2:] == ["--matrix-probe"]:
+                assert (Path(sys.argv[1]) / "matrix-probe/index.html").is_file()
+                # MockEngine must handle all Matrix requests; the page loads only local assets.
+                page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url) else route.abort())
+                page.goto(url + "matrix-probe/")
+                page.wait_for_function("['pass', 'fail'].includes(document.documentElement.dataset.matrixProbe)", timeout=60000)
+                assert page.evaluate("document.documentElement.dataset.matrixProbe") == "pass", errors
+                assert not errors, errors
+                print("Trixnity Wasm: injected Ktor engine, versions response and error handling passed")
+            elif sys.argv[2:] == ["--sql-probe"]:
                 # Test-only output, hosted at a subpath. Never silently skip a missing probe.
                 assert (Path(sys.argv[1]) / "sql-probe/index.html").is_file()
                 page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url) else route.abort())
@@ -36,6 +45,7 @@ with tempfile.TemporaryDirectory() as directory:
             else:
                 assert not sys.argv[2:], sys.argv[2:]
                 assert not (Path(sys.argv[1]) / "sql-probe").exists()
+                assert not (Path(sys.argv[1]) / "matrix-probe").exists()
                 is_catalogue = (Path(sys.argv[1]) / "features/catalogue.json").is_file()
                 if is_catalogue:
                     with page.expect_response(lambda r: r.url.endswith("/features/catalogue.json"), timeout=60000) as response:

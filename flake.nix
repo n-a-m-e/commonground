@@ -46,6 +46,7 @@
         ./shared
         ./webApp
         ./sqlProbe
+        ./matrixProbe
         ./gradle
         ./build.gradle.kts
         ./settings.gradle.kts
@@ -109,6 +110,8 @@
       cp -r ${composeCatalogue}/. "$out/"
       test ! -e "$out/sql-probe"
       test ! -e "$out/sqlprobe.mjs"
+      test ! -e "$out/matrix-probe"
+      test ! -e "$out/matrixprobe.mjs"
       test ! -e "$out/features"
       mkdir "$out/features"
       cp -r ${documentation}/. "$out/features/"

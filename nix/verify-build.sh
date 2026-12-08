@@ -74,6 +74,10 @@ site|routine)
     web=$(nix build .#web --no-link --no-update-lock-file --print-out-paths)
     conformance=$(nix build .#web-conformance --no-link --no-update-lock-file --print-out-paths)
     test -s "$conformance/core-tests.txt"
+    test -s "$conformance/matrix-tests.txt"
+    test ! -e "$web/matrix-probe"
+    cp "$conformance/matrix-tests.txt" "$evidence/matrix-tests.txt"
+    nix run .#browser-smoke --no-update-lock-file -- "$conformance" --matrix-probe 2>&1 | tee "$evidence/matrix-probe-browser.log"
     test ! -e "$web/sql-probe"
     nix hash path --type sha256 "$conformance" | tee "$evidence/conformance-nar.txt"
     cp "$conformance/core-tests.txt" "$evidence/core-tests.txt"

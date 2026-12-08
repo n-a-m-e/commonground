@@ -21,7 +21,7 @@ let
   dist = "webApp/build/dist/wasmJs/productionExecutable";
   module = if reference then "reference" else "commonground";
   webTask = ":webApp:wasmJsBrowserDistribution";
-  testTasks = ":core:jvmTest :sqlProbe:wasmJsBrowserDistribution";
+  testTasks = ":core:jvmTest :sqlProbe:wasmJsBrowserDistribution :matrixProbe:jvmTest :matrixProbe:wasmJsBrowserDistribution";
   recordingTasks = webTask + lib.optionalString (!reference) (" " + testTasks);
   task = if conformance then testTasks else webTask;
 in stdenvNoCC.mkDerivation (finalAttrs: {
@@ -76,6 +76,8 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
       cp -r ${dist}/. "$out/"
       test ! -e "$out/sql-probe"
       test ! -e "$out/sqlprobe.mjs"
+      test ! -e "$out/matrix-probe"
+      test ! -e "$out/matrixprobe.mjs"
     ''}
     ${lib.optionalString conformance ''
       # Require actual application tests, not merely a successful Gradle invocation.
@@ -87,8 +89,16 @@ for name in ("commonground.catalogue.CatalogueModelTest", "commonground.model.Co
     assert int(suite.attrib["tests"]) == 4, (name, suite.attrib)
     assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
 print("Actual CommonGround core: 8 tests executed, no failures/errors/skips")
+suite = ET.parse(Path("matrixProbe/build/test-results/jvmTest/TEST-commonground.matrix.MatrixProbeTest.xml")).getroot()
+assert int(suite.attrib["tests"]) == 2, suite.attrib
+assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
+print("Trixnity JVM: 2 tests executed, no failures/errors/skips")
 PY
       test -s sqlProbe/build/dist/wasmJs/productionExecutable/sqlprobe.mjs
+      test -s matrixProbe/build/dist/wasmJs/productionExecutable/matrixprobe.mjs
+      mkdir -p "$out/matrix-probe"
+      cp -r matrixProbe/build/dist/wasmJs/productionExecutable/. "$out/matrix-probe/"
+      printf '%s\n' '2 Matrix API JVM tests passed' > "$out/matrix-tests.txt"
       mkdir -p "$out/sql-probe"
       cp -r sqlProbe/build/dist/wasmJs/productionExecutable/. "$out/sql-probe/"
       printf '%s\n' '8 actual CommonGround core tests passed' > "$out/core-tests.txt"
