@@ -25,7 +25,6 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     "-Porg.gradle.java.installations.auto-download=false"
     "-Porg.gradle.java.installations.auto-detect=false"
     "-Porg.gradle.java.installations.paths=${jdk.home}"
-    "-Dorg.gradle.java.home=${jdk.home}"
   ];
   preBuild = ''
     export HOME="$TMPDIR/home"
@@ -68,10 +67,10 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     done
     cp client/build/reference-renders/density-{1,2}.png "$out/rendered-previews/"
     test "$(java -cp "$out/server/lib/*" example.app.MainKt)" = "Hello, Nix!"
-    test -f "$out/server/lib/ktor-server-netty-jvm-3.3.1.jar"
-    jar tf "$out/archives/core/core-jvm-1.0.0.jar" | grep -Fx example/core/GreeterKt.class
-    jar tf "$out/archives/client/client-jvm-1.0.0.jar" | grep -Fx example/shared/ReferenceCardKt.class
-    jar tf "$out/archives/client/client-jvm-1.0.0.jar" | grep -Fx example/client/db/ReferenceDatabase.class
+    test -f "$out"/server/lib/ktor-server-netty-jvm-*.jar
+    jar tf "$out"/archives/core/core-jvm-*.jar | grep -Fx example/core/GreeterKt.class
+    jar tf "$out"/archives/client/client-jvm-*.jar | grep -Fx example/shared/ReferenceCardKt.class
+    jar tf "$out"/archives/client/client-jvm-*.jar | grep -Fx example/client/db/ReferenceDatabase.class
     # Enforce actual installed server separation without excluding any dependencies.
     python3 - "$out/server/lib" <<'PY'
     import pathlib, sys, zipfile

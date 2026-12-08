@@ -4,6 +4,7 @@ on:
     branches: [COM-60-reproducibility-conformance]
     paths:
       - 'nix/wasm-build.nix'
+      - 'nix/wasm-config.nix'
       - 'nix/wasm-tools.gradle.kts'
       - 'gradle/libs.versions.toml'
       - 'nix/compose-catalogue/**'
@@ -37,8 +38,10 @@ jobs:
           mkdir -p "$evidence"
           sha256sum flake.lock gradle/libs.versions.toml nix/{compose-catalogue,wasm-reference}/{deps.json,npm/package-lock.json,npm/cache.hash} > "$evidence/inputs.txt"
           nix flake check --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs 2>&1 | tee "$evidence/flake-check.log"
-          # The shared catalogue changes the web derivation, not the independent upstream template.
-          grep -Fx "commonground-compose-catalogue> > Task :kotlinWasmNpmInstall" "$evidence/flake-check.log"
+          # Require actual npm installation in both changed derivations.
+          for package in commonground-compose-catalogue commonground-wasm-reference-npm; do
+            grep -Fx "$package> > Task :kotlinWasmNpmInstall" "$evidence/flake-check.log"
+          done
           web=$(nix build .#web --no-link --no-update-lock-file --print-out-paths)
           reference=$(nix build .#wasm-reference --no-link --no-update-lock-file --print-out-paths)
           nix hash path --type sha256 "$web" | tee "$evidence/web-nar.txt"
@@ -51,7 +54,17 @@ jobs:
           nix run .#browser-smoke --no-update-lock-file -- "$reference" 2>&1 | tee "$evidence/reference-browser.log"
           sha256sum -c "$evidence/inputs.txt"
           git diff --exit-code HEAD
-          echo "Native Wasm regression: web npm task executed, expected distributions and browser checks passed"
+          echo "Native Wasm regression: both npm tasks executed, expected distributions and browser checks passed"
+      - name: Verify explicit native maintenance using shared source and policy
+        env:
+          USE_BWRAP: '0'
+        run: |
+          set -euo pipefail
+          evidence="$RUNNER_TEMP/npm-evidence"
+          # Explicit one-time conformance exercise, not permanent recording in normal CI.
+          nix run .#update-locks --no-update-lock-file -- all 2>&1 | tee "$evidence/maintenance.log"
+          sha256sum -c "$evidence/inputs.txt"
+          git diff --exit-code HEAD
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

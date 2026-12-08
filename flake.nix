@@ -128,8 +128,7 @@
       text = ''
         export CG_WEB_SRC="${webSource}"
         export WASM_TEMPLATE_SRC="${wasm-template.outPath}"
-        export CG_REFERENCE_PATCH="${./nix/wasm-reference/web-only.py}"
-        export CG_WASM_TOOLS="${./nix/wasm-tools.gradle.kts}"
+        export CG_WASM_CONFIG="${pkgs.callPackage ./nix/wasm-config.nix {}}"
         export CG_NPM_UPDATER="${./nix/update-npm-lock.sh}"
         export NIX_SSL_CERT_FILE="''${NIX_SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
         exec bash ${./nix/update-locks.sh} "$@"

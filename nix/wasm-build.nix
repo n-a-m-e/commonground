@@ -1,7 +1,8 @@
 # Native Nixpkgs Gradle and NPM dependency caches for both Kotlin/Wasm builds.
 { lib, stdenvNoCC, fetchNpmDeps, gradle, jdk, python312, nodejs,
-  binaryen, src, depsFile, lockDir, reference ? false }:
+  binaryen, callPackage, src, depsFile, lockDir, reference ? false }:
 let
+  wasmConfig = callPackage ./wasm-config.nix { inherit nodejs binaryen; };
   npmLock = lockDir + "/package-lock.json";
   npmCache = fetchNpmDeps {
     src = lockDir;
@@ -26,26 +27,21 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
     "-Pkotlin.js.nodeJsToolchainMode=preinstalled"
     "-Pkotlin.js.nodeJsToolchainPreinstalledExecutable=${nodejs}/bin/node"
   ];
-  postPatch = lib.optionalString reference ''
-    python3 ${./wasm-reference/web-only.py}
-  '' + ''
-    cat ${./wasm-tools.gradle.kts} >> build.gradle.kts
-  '' + ''
-    printf '\n%s\n' 'kotlin.js.yarn=false' >> gradle.properties
-  '' + ''
+  postPatch = ''
+    source ${wasmConfig}
+    configureWasmSource ${if reference then "reference" else "web"}
     mkdir -p kotlin-js-store/wasm
     cp ${npmLock} kotlin-js-store/wasm/package-lock.json
     chmod u+w kotlin-js-store/wasm/package-lock.json
   '';
   preBuild = ''
-    export CG_NODE="${nodejs}/bin/node"
+    source ${wasmConfig}
+    configureWasmEnvironment
     "$CG_NODE" --version
-    export CG_BINARYEN="${binaryen}/bin/wasm-opt"
     "$CG_BINARYEN" --version
     export CG_OFFLINE_NPM=1
     export npm_config_cache="${npmCache}"
-    export npm_config_offline=true npm_config_audit=false npm_config_fund=false npm_config_ignore_scripts=true
-    export npm_config_update_notifier=false
+    export npm_config_offline=true
     npm --version
     if command -v yarn >/dev/null; then
       echo "Unexpected Yarn in npm-only environment" >&2; exit 1

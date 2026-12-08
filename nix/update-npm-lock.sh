@@ -20,15 +20,12 @@ esac
 chmod -R u+w "$work/src"
 mkdir -p "$dest"
 cd "$work/src"
-if [[ "$kind" == reference ]]; then
-    python3 "${CG_REFERENCE_PATCH:?Missing Nix reference patch}"
-fi
-printf '\nkotlin.js.yarn=false\n' >> gradle.properties
-cat "${CG_WASM_TOOLS:?Missing Nix tool configuration}" >> build.gradle.kts
+source "${CG_WASM_CONFIG:?Missing shared Nix Wasm configuration}"
+configureWasmSource "$kind"
+configureWasmEnvironment
 export GRADLE_USER_HOME="$work/gradle-home"
-export CG_NODE="$(command -v node)" CG_BINARYEN="$(command -v wasm-opt)"
 export npm_config_cache="$work/npm-cache"
-export npm_config_audit=false npm_config_fund=false npm_config_ignore_scripts=true npm_config_update_notifier=false
+export npm_config_offline=false
 unset CG_OFFLINE_NPM
 gradle --no-daemon --no-configuration-cache --stacktrace :kotlinWasmStorePackageLock
 test -s kotlin-js-store/wasm/package-lock.json
