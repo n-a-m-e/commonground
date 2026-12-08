@@ -2,7 +2,7 @@
 # Native package verification shared by local developers and CI workers.
 # Use separate clean builders for independent evidence; local rebuild alone is not independence.
 set -euo pipefail
-mode="${1:?Specify prepare, build, compare or site}"
+mode="${1:?Specify prepare, build, compare, routine or site}"
 PACKAGE="${2:?Specify split, web or wasm-reference}"
 evidence="$(realpath -m "${3:?Specify evidence directory}")"
 shift 3
@@ -57,10 +57,16 @@ nix hash path --type sha256 "$out" > "$evidence/nar-hash.txt"
 sha256sum -c "$evidence/inputs.txt"
 tar -C "$out" -cf "$evidence/output.tar" .
     ;;
-site)
-    # Shared sandbox, catalogue and browser gate for committed or recorded locks.
+site|routine)
+    # Both modes check the actual application and test-only artifacts.
     [[ "$PACKAGE" == web ]]
-    bash nix/retry-nix-build.sh "$evidence/flake-check.log" nix flake check --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
+    if [[ "$mode" == site ]]; then
+      bash nix/retry-nix-build.sh "$evidence/flake-check.log" nix flake check --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
+    else
+      # Routine changes need actual application tests, not synthetic reference builds.
+      nix flake check --no-build --no-update-lock-file
+      bash nix/retry-nix-build.sh "$evidence/application-checks.log" nix build .#site .#web-conformance .#checks.x86_64-linux.dependency-locks .#checks.x86_64-linux.structure .#checks.x86_64-linux.schema --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
+    fi
     # Both outputs must consume precisely the same locked dependency closures.
     for cache in mitmCache npmCache; do
       test "$(nix eval --raw --no-update-lock-file ".#web.$cache.outPath")" = "$(nix eval --raw --no-update-lock-file ".#web-conformance.$cache.outPath")"
@@ -72,13 +78,15 @@ site)
     nix hash path --type sha256 "$conformance" | tee "$evidence/conformance-nar.txt"
     cp "$conformance/core-tests.txt" "$evidence/core-tests.txt"
     nix run .#browser-smoke --no-update-lock-file -- "$conformance" --sql-probe 2>&1 | tee "$evidence/sql-probe-browser.log"
-    reference=$(nix build .#wasm-reference --no-link --no-update-lock-file --print-out-paths)
     nix hash path --type sha256 "$web" | tee "$evidence/web-nar.txt"
-    nix hash path --type sha256 "$reference" | tee "$evidence/reference-nar.txt"
     nix run .#review-dates --no-update-lock-file
     site=$(nix build .#site --no-update-lock-file --option sandbox true --no-link --print-out-paths)
     nix run .#browser-smoke --no-update-lock-file -- "$site" 2>&1 | tee "$evidence/site-browser.log"
-    nix run .#browser-smoke --no-update-lock-file -- "$reference" 2>&1 | tee "$evidence/reference-browser.log"
+    if [[ "$mode" == site ]]; then
+      reference=$(nix build .#wasm-reference --no-link --no-update-lock-file --print-out-paths)
+      nix hash path --type sha256 "$reference" | tee "$evidence/reference-nar.txt"
+      nix run .#browser-smoke --no-update-lock-file -- "$reference" 2>&1 | tee "$evidence/reference-browser.log"
+    fi
     ;;
 compare)
     producer_run="${1:?Specify producer run}"

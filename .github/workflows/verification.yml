@@ -1,10 +1,19 @@
 name: COM-60 native build verification
 on:
   push:
-    branches: [COM-60-module-layout]
-    paths-ignore:
-      - 'README.md'
-      - 'nix/reproducibility-reference/*.md'
+    branches: [COM-60-shared-layout]
+    # Source-only changes use routine verification. Build inputs and policy
+    # changes still require the complete independent conformance suite.
+    paths:
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'nix/**'
+      - '!nix/reproducibility-reference/*.md'
+      - 'gradle/**'
+      - '**/*.gradle.kts'
+      - 'gradle.properties'
+      - '.github/**'
+      - 'catalogue-tools/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,7 +29,6 @@ jobs:
       package: ${{ matrix.package }}
   wasm:
     needs: wasm-independent
-    if: github.ref == 'refs/heads/COM-60-module-layout'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -45,7 +53,7 @@ jobs:
           mkdir -p "$evidence"
           sha256sum flake.lock gradle/libs.versions.toml nix/{compose-catalogue,wasm-reference}/{deps.json,npm/package-lock.json,npm/cache.hash} > "$evidence/inputs.txt"
           bash nix/verify-build.sh site web "$evidence"
-          test "$(cat "$evidence/web-nar.txt")" = "sha256-tFzhNUHXKMhZVAaujsjdhq8i6D3AqqGa6tUEt8wqhqw="
+          test "$(cat "$evidence/web-nar.txt")" = "sha256-xkv0udJZZ+1SrcPI5wi7iA2KoLRkPlwEE2P1+DoZ/28="
           test "$(cat "$evidence/reference-nar.txt")" = "sha256-t4trXL1YuMZRd/ASBmtwFKE3RiAV8CGsJLUOr2HaYv0="
           python3 - "$evidence" <<'PY'
           import json, os, sys
