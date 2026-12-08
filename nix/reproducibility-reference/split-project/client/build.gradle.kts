@@ -52,7 +52,7 @@ sqldelight {
 
 // SQLDelight 2.2.1's verification source filter includes .sq/.sqm, not .db.
 // Track the historical snapshots too so incremental local checks cannot go stale.
-tasks.named("verifyCommonMainReferenceDatabaseMigration") {
+tasks.withType<app.cash.sqldelight.gradle.VerifyMigrationTask>().configureEach {
     inputs.files(fileTree("src/commonMain/sqldelight/databases") { include("*.db") })
         .withPathSensitivity(PathSensitivity.RELATIVE)
 }
