@@ -18,12 +18,12 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
   inherit src;
   nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ];
   mitmCache = gradle.fetchDeps { pkg = finalAttrs.finalPackage; data = depsFile; };
+  passthru = { inherit npmCache; };
   gradleBuildTask = task;
   gradleUpdateTask = task;
   gradleFlags = [
     "--stacktrace" "--no-configuration-cache" "--no-build-cache"
     "-Porg.gradle.java.installations.auto-download=false"
-    "-Pkotlin.js.nodeJsToolchainPreinstalledExecutable=${nodejs}/bin/node"
   ];
   postPatch = ''
     source ${wasmConfig}

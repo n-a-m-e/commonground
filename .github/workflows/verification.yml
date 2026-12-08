@@ -7,7 +7,16 @@ permissions:
   contents: read
   actions: read
 jobs:
+  wasm-independent:
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [web, wasm-reference]
+    uses: ./.github/workflows/native-independent-build.yml
+    with:
+      package: ${{ matrix.package }}
   wasm:
+    needs: wasm-independent
     if: github.ref == 'refs/heads/COM-60-reproducibility-conformance'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -21,6 +30,14 @@ jobs:
           version: v3.1.0
           upstream-cache-filter: true
           read-only: true
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: web-verification
+          path: receipts/web
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: wasm-reference-verification
+          path: receipts/wasm-reference
       - name: Verify adopted native packages and unchanged distributions
         run: |
           set -euo pipefail
@@ -28,32 +45,30 @@ jobs:
           mkdir -p "$evidence"
           sha256sum flake.lock gradle/libs.versions.toml nix/{compose-catalogue,wasm-reference}/{deps.json,npm/package-lock.json,npm/cache.hash} > "$evidence/inputs.txt"
           nix flake check --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs 2>&1 | tee "$evidence/flake-check.log"
-          # Require actual npm execution, even if an unchanged package was substituted.
-          for target in web wasm-reference; do
-            if [[ "$target" == web ]]; then
-              package=commonground-compose-catalogue
-            else
-              package=commonground-wasm-reference-npm
-            fi
-            task="$package> > Task :kotlinWasmNpmInstall"
-            if ! grep -Fx "$task" "$evidence/flake-check.log"; then
-              nix build ".#$target" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --rebuild --print-build-logs 2>&1 | tee "$evidence/$target-rebuild.log"
-              grep -Fx "$task" "$evidence/$target-rebuild.log"
-            fi
-          done
           web=$(nix build .#web --no-link --no-update-lock-file --print-out-paths)
           reference=$(nix build .#wasm-reference --no-link --no-update-lock-file --print-out-paths)
           nix hash path --type sha256 "$web" | tee "$evidence/web-nar.txt"
           nix hash path --type sha256 "$reference" | tee "$evidence/reference-nar.txt"
           test "$(cat "$evidence/web-nar.txt")" = "sha256-tFzhNUHXKMhZVAaujsjdhq8i6D3AqqGa6tUEt8wqhqw="
           test "$(cat "$evidence/reference-nar.txt")" = "sha256-t4trXL1YuMZRd/ASBmtwFKE3RiAV8CGsJLUOr2HaYv0="
+          python3 - "$evidence" <<'PY'
+          import json, os, sys
+          from pathlib import Path
+          for package, name in (("web", "web"), ("wasm-reference", "reference")):
+              d = json.loads(Path(f"receipts/{package}/verification.json").read_text())
+              assert d["package"] == package and d["result"] == "pass" and not d["release_authorized"]
+              assert d["producer"]["run_id"] == os.environ["GITHUB_RUN_ID"]
+              assert d["producer"]["commit"] == os.environ["GITHUB_SHA"]
+              assert all(d["checks"].values())
+              assert d["builders"]["a"]["observed_nar"] == Path(sys.argv[1], f"{name}-nar.txt").read_text().strip()
+          PY
           nix run .#review-dates --no-update-lock-file
           nix build .#site --no-update-lock-file --option sandbox true --out-link result-site
           nix run .#browser-smoke --no-update-lock-file -- result-site 2>&1 | tee "$evidence/site-browser.log"
           nix run .#browser-smoke --no-update-lock-file -- "$reference" 2>&1 | tee "$evidence/reference-browser.log"
           sha256sum -c "$evidence/inputs.txt"
           git diff --exit-code HEAD
-          echo "Native Wasm regression: both npm tasks executed, expected distributions and browser checks passed"
+          echo "Native Wasm regression: independent receipts, expected distributions and browser checks passed"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

@@ -91,6 +91,7 @@ jobs:
           git diff HEAD -- flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm > dependency-locks.patch
       - name: Validate candidate locks in native sandbox
         run: |
+          set -euo pipefail
           nix flake check --no-update-lock-file --option sandbox true --print-build-logs
           nix run .#review-dates --no-update-lock-file
           nix build .#site --no-update-lock-file --out-link result-site

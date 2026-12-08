@@ -8,13 +8,15 @@ from pathlib import Path
 import subprocess
 
 p = argparse.ArgumentParser(description=__doc__)
-p.add_argument("a", type=Path)
-p.add_argument("b", type=Path)
+p.add_argument("a", type=Path, nargs="?")
+p.add_argument("b", type=Path, nargs="?")
+p.add_argument("--package", choices=("split", "web", "wasm-reference"), default="split")
+p.add_argument("--inputs-only", action="store_true")
 p.add_argument("--locks", type=Path, required=True)
-p.add_argument("--producer-run", required=True)
-p.add_argument("--producer-commit", required=True)
-p.add_argument("--receipt", type=Path, required=True)
-p.add_argument("--report", type=Path, required=True)
+p.add_argument("--producer-run")
+p.add_argument("--producer-commit")
+p.add_argument("--receipt", type=Path)
+p.add_argument("--report", type=Path)
 args = p.parse_args()
 
 def sha(path):
@@ -47,8 +49,20 @@ def inspect(directory, expected_inputs):
         },
     }, files
 
-lock_hashes = {name: sha(args.locks / name) for name in ("flake.lock", "nix/reproducibility-reference/deps.json")}
+# One authoritative input list for builders and verifier.
+paths = ["flake.lock", "gradle/libs.versions.toml"]
+if args.package == "split":
+    paths.append("nix/reproducibility-reference/deps.json")
+else:
+    root = "nix/compose-catalogue" if args.package == "web" else "nix/wasm-reference"
+    paths.extend(f"{root}/{name}" for name in ("deps.json", "npm/package-lock.json", "npm/cache.hash"))
+lock_hashes = {name: sha(args.locks / name) for name in paths}
 expected_inputs = "".join(f"{digest}  {name}\n" for name, digest in lock_hashes.items())
+if args.inputs_only:
+    print(expected_inputs, end="")
+    raise SystemExit(0)
+if not all((args.a, args.b, args.producer_run, args.producer_commit, args.receipt, args.report)):
+    p.error("Verification requires two evidence directories, producer identity, receipt and report")
 a, files_a = inspect(args.a, expected_inputs)
 b, files_b = inspect(args.b, expected_inputs)
 checks = {
@@ -72,6 +86,7 @@ receipt = {
     },
     "verifier_commit": os.environ.get("GITHUB_SHA"),
     "target": "x86_64-linux",
+    "package": args.package,
     "locked_inputs": {name: nodes[node]["locked"] for name, node in inputs.items()},
     "lock_sha256": lock_hashes,
     "builders": {"a": a, "b": b},

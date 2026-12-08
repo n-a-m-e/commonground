@@ -1,8 +1,12 @@
-# Reusable native JVM reference verification. No network-enabled recording here.
+# Reusable native JVM and Wasm verification. No network-enabled recording here.
 name: Native independent build and verification
 on:
   workflow_call:
     inputs:
+      package:
+        description: Native flake package (split, web, wasm-reference)
+        type: string
+        default: split
       lock-artifact:
         description: Optional candidate manifest artifact from this maintenance run
         type: string
@@ -33,14 +37,26 @@ jobs:
           version: v3.1.0
           upstream-cache-filter: true
           read-only: false
-      - name: Prepare only locked Maven dependency closure
+      - name: Prepare only locked dependency closures
+        env:
+          PACKAGE: ${{ inputs.package }}
+          LOCK_ARTIFACT: ${{ inputs.lock-artifact }}
         run: |
           set -euo pipefail
-          git ls-files --error-unmatch flake.lock nix/reproducibility-reference/deps.json
-          test -s flake.lock
-          python3 -c 'import json; d=json.load(open("nix/reproducibility-reference/deps.json")); assert d["!version"]==1 and any(not k.startswith("!") for k in d)'
-          ref="path:$PWD#split"
+          case "$PACKAGE" in
+            split) lock=nix/reproducibility-reference/deps.json ;;
+            web) lock=nix/compose-catalogue/deps.json ;;
+            wasm-reference) lock=nix/wasm-reference/deps.json ;;
+            *) exit 2 ;;
+          esac
+          [[ "$PACKAGE" == split || -z "$LOCK_ARTIFACT" ]]
+          git ls-files --error-unmatch flake.lock gradle/libs.versions.toml "$lock"
+          python3 nix/check-maven-lock.py "$lock"
+          ref="path:$PWD#$PACKAGE"
           deps="$ref.mitmCache"
+          if [[ "$PACKAGE" != split ]]; then
+            nix build "$ref.npmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
+          fi
           # The application is never built or uploaded by this job.
           app_out=$(nix eval --raw --no-update-lock-file "$ref.outPath")
           dep_out=$(nix eval --raw --no-update-lock-file "$deps.outPath")
@@ -89,15 +105,18 @@ jobs:
           upstream-cache-filter: true
           read-only: true
       - name: Build and force rebuild from identical locked inputs
+        env:
+          PACKAGE: ${{ inputs.package }}
         run: |
           set -euo pipefail
-          ref="path:$PWD#split"
+          ref="path:$PWD#$PACKAGE"
           mkdir -p "$RUNNER_TEMP/evidence"
-          test -s flake.lock
-          test -s nix/reproducibility-reference/deps.json
-          # Prepare the dependency closure without compiling the application.
+          python3 nix/reproducibility-reference/verify-outputs.py --package "$PACKAGE" --locks . --inputs-only > "$RUNNER_TEMP/evidence/inputs.txt"
+          # Prepare dependency closures without compiling the application.
           nix build "$ref.mitmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
-          sha256sum flake.lock nix/reproducibility-reference/deps.json > "$RUNNER_TEMP/evidence/inputs.txt"
+          if [[ "$PACKAGE" != split ]]; then
+            nix build "$ref.npmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
+          fi
           # Limit concurrent fixed-output downloads to reduce Maven rate limiting.
           # Only retry an initial build with explicit HTTP 429 download evidence.
           # A compiler/test failure or hash mismatch is never an accepted retry.
@@ -115,7 +134,10 @@ jobs:
             echo "Dependency download rate-limited; retrying after $((45 * attempt)) seconds."
             sleep "$((45 * attempt))"
           done
-          nix build "$ref" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --rebuild --keep-failed --print-build-logs
+          nix build "$ref" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --rebuild --keep-failed --print-build-logs 2>&1 | tee "$RUNNER_TEMP/evidence/rebuild.log"
+          if [[ "$PACKAGE" != split ]]; then
+            grep -F "> Task :kotlinWasmNpmInstall" "$RUNNER_TEMP/evidence/rebuild.log" | grep -vE "UP-TO-DATE|SKIPPED|FROM-CACHE|NO-SOURCE"
+          fi
           out=$(nix build "$ref" --no-link --no-update-lock-file --print-out-paths)
           test -d "$out"
           nix hash path --type sha256 "$out" > "$RUNNER_TEMP/evidence/nar-hash.txt"
@@ -125,7 +147,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: split-builder-${{ matrix.builder }}
+          name: ${{ inputs.package }}-builder-${{ matrix.builder }}
           path: ${{ runner.temp }}/evidence/
           if-no-files-found: error
   verify:
@@ -138,11 +160,11 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: split-builder-a
+          name: ${{ inputs.package }}-builder-a
           path: evidence/builder-a
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: split-builder-b
+          name: ${{ inputs.package }}-builder-b
           path: evidence/builder-b
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         if: inputs.lock-artifact != ''
@@ -164,7 +186,7 @@ jobs:
           PY
           python3 nix/reproducibility-reference/verify-outputs.py \
             evidence/builder-a evidence/builder-b \
-            --locks . --producer-run "$GITHUB_RUN_ID" --producer-commit "$GITHUB_SHA" \
+            --package "${{ inputs.package }}" --locks . --producer-run "$GITHUB_RUN_ID" --producer-commit "$GITHUB_SHA" \
             --receipt receipts/verification.json --report receipts/difference.html
           python3 - <<'PY'
           import json
@@ -175,6 +197,6 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: split-verification
+          name: ${{ inputs.package }}-verification
           path: receipts/
           if-no-files-found: error
