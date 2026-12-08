@@ -52,7 +52,7 @@ jobs:
           nix flake check --no-update-lock-file --option sandbox true --print-build-logs
           echo "| All flake checks | — | $(( $(date +%s) - start )) | — |" >> "$GITHUB_STEP_SUMMARY"
       - name: Check review dates outside cached derivations
-        run: nix run .#review-dates --no-update-lock-file
+        run: nix run .#review-dates --no-update-lock-file -- --as-of "$(TZ=Australia/Sydney date +%F)"
       - name: Materialize checked site
         run: bash nix/ci-timed-build.sh site .#site result-site
       - name: Measure same-runner warm build

@@ -78,7 +78,7 @@ jobs:
         run: |
           nix flake check --no-update-lock-file --option sandbox true --print-build-logs
           nix build .#backend --no-update-lock-file --option sandbox true --print-build-logs
-          nix run .#review-dates --no-update-lock-file
+          nix run .#review-dates --no-update-lock-file -- --as-of "$(TZ=Australia/Sydney date +%F)"
           nix build .#site --no-update-lock-file --out-link result-site
           nix run .#browser-smoke --no-update-lock-file -- result-site
           git rev-parse HEAD > candidate-base.txt
