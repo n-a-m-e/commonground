@@ -20,6 +20,15 @@ let
     echo "Using native read-only npm cache: $npm_config_cache"
   '';
 in package.overrideAttrs (old: {
-  preBuild = assert lib.hasInfix original old.preBuild;
-    builtins.replaceStrings [ original ] [ replacement ] old.preBuild;
+  # Discard context only on the literal search needle, not the build script
+  # or replacement, so the actual cache dependency remains in the closure.
+  preBuild =
+    let
+      changed = builtins.replaceStrings
+        [ (builtins.unsafeDiscardStringContext original) ]
+        [ replacement ]
+        old.preBuild;
+    in
+    assert changed != old.preBuild;
+    changed;
 })
