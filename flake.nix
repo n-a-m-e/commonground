@@ -21,8 +21,10 @@
     pkgs = import nixpkgs { inherit system; };
     # Use the pinned Nixpkgs defaults: Gradle 8.14.8, JDK 21, Node 24.
     inherit (pkgs) gradle nodejs binaryen jdk;
-    wasmReference = pkgs.callPackage ./nix/wasm-reference/package.nix {
+    wasmReference = pkgs.callPackage ./nix/wasm-build.nix {
       src = wasm-template.outPath;
+      lockDir = ./nix/wasm-reference;
+      reference = true;
     };
     # Experimental JVM conformance; not a production check until locks are reviewed.
     split = pkgs.callPackage ./nix/reproducibility-reference/split-reference.nix {
@@ -49,8 +51,9 @@
     };
     # Stable content-based catalogue identity, not a global Git commit.
     catalogueRevision = builtins.baseNameOf (toString catalogueSource);
-    composeCatalogue = pkgs.callPackage ./nix/compose-catalogue/package.nix {
+    composeCatalogue = pkgs.callPackage ./nix/wasm-build.nix {
       src = webSource;
+      lockDir = ./nix/compose-catalogue;
     };
     sourceRevision = if self ? rev then self.rev else self.dirtyRev or "local build";
     docs = import ./nix/documentation.nix {
@@ -80,14 +83,11 @@
     lockCheck = pkgs.runCommand "commonground-lock-check" {
       nativeBuildInputs = [ pkgs.python312 ];
     } ''
-      for dir in ${./nix/wasm-reference/npm} ${./nix/compose-catalogue/npm}; do
-        python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["lockfileVersion"] == 3; assert all(p.get("integrity","").startswith(("sha512-","sha256-")) and p["resolved"].startswith("https://registry.npmjs.org/") for p in d["packages"].values() if "resolved" in p and not p.get("link",False))' "$dir/package-lock.json"
-        grep -Eq '^sha256-[A-Za-z0-9+/]{43}=$' "$dir/cache.hash"
-      done
-      python ${./nix/check-maven-lock.py} ${./nix/wasm-reference/deps.json} ${./nix/compose-catalogue/deps.json} ${./nix/reproducibility-reference/deps.json}
+      python ${./nix/check-locks.py} ${./nix/wasm-reference/deps.json} ${./nix/compose-catalogue/deps.json} ${./nix/reproducibility-reference/deps.json} \
+        --npm-dir ${./nix/wasm-reference/npm} --npm-dir ${./nix/compose-catalogue/npm}
       # Regression: native recorder splits the host and the download path.
       printf '%s\n' '{"!version":1,"https://nodejs.org":{"dist/v24/node":{"tar.gz":"test"}}}' > "$TMPDIR/forbidden.json"
-      if python ${./nix/check-maven-lock.py} "$TMPDIR/forbidden.json" > "$TMPDIR/rejected.log" 2>&1; then
+      if python ${./nix/check-locks.py} "$TMPDIR/forbidden.json" > "$TMPDIR/rejected.log" 2>&1; then
         echo "Unexpected Node.js download accepted" >&2
         exit 1
       fi
@@ -137,7 +137,7 @@
         export WASM_TEMPLATE_SRC="${wasm-template.outPath}"
         export CG_WASM_CONFIG="${pkgs.callPackage ./nix/wasm-config.nix {}}"
         export CG_NPM_UPDATER="${./nix/update-npm-lock.sh}"
-        export CG_MAVEN_LOCK_CHECK="${./nix/check-maven-lock.py}"
+        export CG_LOCK_CHECK="${./nix/check-locks.py}"
         export NIX_SSL_CERT_FILE="''${NIX_SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
         exec bash ${./nix/update-locks.sh} "$@"
       '';

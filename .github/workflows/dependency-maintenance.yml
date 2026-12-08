@@ -21,7 +21,7 @@ on:
       - 'nix/update-npm-lock.sh'
       - 'nix/wasm-config.nix'
       - 'nix/wasm-tools.gradle.kts'
-      - 'nix/check-maven-lock.py'
+      - 'nix/check-locks.py'
       - 'flake.nix'
       - '.github/workflows/dependency-maintenance.yml'
   push:
@@ -31,7 +31,7 @@ on:
       - 'nix/update-npm-lock.sh'
       - 'nix/wasm-config.nix'
       - 'nix/wasm-tools.gradle.kts'
-      - 'nix/check-maven-lock.py'
+      - 'nix/check-locks.py'
       - 'flake.nix'
       - '.github/workflows/dependency-maintenance.yml'
 permissions:
@@ -60,10 +60,16 @@ jobs:
           git add -N gradle/maintenance-untracked-test.txt
           nix run .#update-locks --no-update-lock-file -- --check-source
   refresh:
-    if: github.event_name == 'workflow_dispatch' && inputs.target != 'split'
+    # Explicit one-commit experiment; ordinary pushes still never record locks.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.target != 'split') || (github.event_name == 'push' && github.ref == 'refs/heads/COM-60-reproducibility-conformance' && github.event.head_commit.message == 'COM-60: consolidate build helpers and exercise independent Wasm relock')
     needs: source-selection
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        recorder: [a, b]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -76,9 +82,9 @@ jobs:
           read-only: true
       - name: Record candidate dependency locks
         env:
-          TARGET: ${{ inputs.target }}
-          GRADLE_ONLY: ${{ inputs.gradle_only }}
-          REQUIRE_UNCHANGED: ${{ inputs.require_unchanged }}
+          TARGET: ${{ github.event_name == 'push' && 'all' || inputs.target }}
+          GRADLE_ONLY: ${{ inputs.gradle_only || false }}
+          REQUIRE_UNCHANGED: ${{ github.event_name == 'push' || inputs.require_unchanged }}
           USE_BWRAP: '0'
         run: |
           set -euo pipefail
@@ -98,7 +104,7 @@ jobs:
           nix run .#browser-smoke --no-update-lock-file -- result-site
           reference=$(nix build .#wasm-reference --no-update-lock-file --no-link --print-out-paths)
           nix run .#browser-smoke --no-update-lock-file -- "$reference"
-          if [[ "${{ inputs.require_unchanged }}" == true ]]; then
+          if [[ "${{ github.event_name == 'push' || inputs.require_unchanged }}" == true ]]; then
             sha256sum -c "$RUNNER_TEMP/recording-inputs.txt"
             git diff --exit-code HEAD
           fi
@@ -106,7 +112,7 @@ jobs:
       - name: Publish reviewed-by-CI candidate files for human review
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: verified-dependency-lock-candidates
+          name: verified-dependency-lock-candidates-${{ matrix.recorder }}
           path: |
             candidate-base.txt
             dependency-locks.patch
@@ -118,6 +124,24 @@ jobs:
             nix/compose-catalogue/npm/package-lock.json
             nix/compose-catalogue/npm/cache.hash
           if-no-files-found: error
+  compare-wasm:
+    needs: refresh
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-dependency-lock-candidates-a
+          path: candidate-a
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: verified-dependency-lock-candidates-b
+          path: candidate-b
+      - name: Require independently recorded Wasm manifests and npm caches to match
+        run: |
+          set -euo pipefail
+          diff -r candidate-a candidate-b
+          (cd candidate-a; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum)
+          echo "Independent Wasm dependency recording: all candidate bytes match"
   record:
     if: github.event_name == 'workflow_dispatch' && inputs.target == 'split' && github.ref == 'refs/heads/COM-60-reproducibility-conformance'
     needs: source-selection
@@ -143,7 +167,7 @@ jobs:
           nix build "path:$PWD#update-split-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
           "$RUNNER_TEMP/gradle-updater"
-          python3 nix/check-maven-lock.py nix/reproducibility-reference/deps.json
+          python3 nix/check-locks.py nix/reproducibility-reference/deps.json
           git diff --exit-code -- flake.lock
           if [[ "$REQUIRE_UNCHANGED" == true ]]; then
             git diff --exit-code HEAD

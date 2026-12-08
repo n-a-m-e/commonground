@@ -51,7 +51,7 @@ jobs:
           esac
           [[ "$PACKAGE" == split || -z "$LOCK_ARTIFACT" ]]
           git ls-files --error-unmatch flake.lock gradle/libs.versions.toml "$lock"
-          python3 nix/check-maven-lock.py "$lock"
+          python3 nix/check-locks.py "$lock"
           ref="path:$PWD#$PACKAGE"
           deps="$ref.mitmCache"
           if [[ "$PACKAGE" != split ]]; then
@@ -111,7 +111,7 @@ jobs:
           set -euo pipefail
           ref="path:$PWD#$PACKAGE"
           mkdir -p "$RUNNER_TEMP/evidence"
-          python3 nix/reproducibility-reference/verify-outputs.py --package "$PACKAGE" --locks . --inputs-only > "$RUNNER_TEMP/evidence/inputs.txt"
+          python3 nix/verify-outputs.py --package "$PACKAGE" --locks . --inputs-only > "$RUNNER_TEMP/evidence/inputs.txt"
           # Prepare dependency closures without compiling the application.
           nix build "$ref.mitmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
           if [[ "$PACKAGE" != split ]]; then
@@ -184,7 +184,7 @@ jobs:
               with tarfile.open(root/"output.tar") as archive:
                   archive.extractall(output, filter="data")
           PY
-          python3 nix/reproducibility-reference/verify-outputs.py \
+          python3 nix/verify-outputs.py \
             evidence/builder-a evidence/builder-b \
             --package "${{ inputs.package }}" --locks . --producer-run "$GITHUB_RUN_ID" --producer-commit "$GITHUB_SHA" \
             --receipt receipts/verification.json --report receipts/difference.html

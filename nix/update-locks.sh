@@ -70,7 +70,7 @@ for kind in "${targets[@]}"; do
     # Use the native recorder's default isolation locally. Hosted CI may
     # explicitly set USE_BWRAP=0 when its unprivileged namespaces are restricted.
     "$work/updater"
-    python3 "${CG_MAVEN_LOCK_CHECK:?Missing shared Maven lock validation}" "$dir/deps.json"
+    python3 "${CG_LOCK_CHECK:?Missing shared lock validation}" "$dir/deps.json" --npm-dir "$dir/npm"
 done
 echo "Review the proposed lock changes before committing:"
 git diff HEAD -- flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm

@@ -30,7 +30,7 @@ jobs:
           name: split-verification
           path: ${{ runner.temp }}/reference-receipt
       - name: Verify same-run receipt and exact input locks
-        run: python3 nix/reproducibility-reference/verify-receipt.py
+        run: python3 nix/verify-receipt.py
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
       - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
         with:
@@ -49,7 +49,7 @@ jobs:
           nix print-dev-env "$ref" --no-update-lock-file > "$RUNNER_TEMP/offline-env.sh"
           cp -r nix/reproducibility-reference/split-project/. "$RUNNER_TEMP/offline-project/"
           test ! -e "$RUNNER_TEMP/offline-project/.gradle"
-          sha256sum flake.lock nix/reproducibility-reference/deps.json > "$RUNNER_TEMP/offline-evidence/inputs.txt"
+          python3 nix/verify-outputs.py --package split --locks . --inputs-only > "$RUNNER_TEMP/offline-evidence/inputs.txt"
       - name: Verify package-derived developer environments
         run: |
           set -euo pipefail

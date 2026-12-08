@@ -1,12 +1,14 @@
 # Native Nixpkgs Gradle and NPM dependency caches for both Kotlin/Wasm builds.
 { lib, stdenvNoCC, fetchNpmDeps, gradle, jdk, python312, nodejs,
-  binaryen, callPackage, src, depsFile, lockDir, reference ? false }:
+  binaryen, callPackage, src, lockDir, reference ? false }:
 let
   wasmConfig = callPackage ./wasm-config.nix { inherit nodejs binaryen; };
-  npmLock = lockDir + "/package-lock.json";
+  depsFile = lockDir + "/deps.json";
+  npmDir = lockDir + "/npm";
+  npmLock = npmDir + "/package-lock.json";
   npmCache = fetchNpmDeps {
-    src = lockDir;
-    hash = lib.removeSuffix "\n" (builtins.readFile (lockDir + "/cache.hash"));
+    src = npmDir;
+    hash = lib.removeSuffix "\n" (builtins.readFile (npmDir + "/cache.hash"));
     fetcherVersion = 1;
   };
   dist = (lib.optionalString reference "webApp/") + "build/dist/wasmJs/productionExecutable";
@@ -45,7 +47,7 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
       echo "Unexpected Yarn in npm-only environment" >&2; exit 1
     fi
     if [ "''${IN_GRADLE_UPDATE_DEPS:-0}" != 1 ]; then
-      python3 -c 'import json,sys; assert any(not k.startswith("!") for k in json.load(open(sys.argv[1]))), "Gradle dependency lock not recorded"' "${depsFile}"
+      python3 ${./check-locks.py} "${depsFile}" --npm-dir "${npmDir}"
     fi
   '';
   installPhase = ''

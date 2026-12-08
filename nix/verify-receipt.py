@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Validate the independently observed same-run receipt before regression checks."""
-import hashlib
 import json
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 d = json.loads((Path(os.environ["RUNNER_TEMP"]) / "reference-receipt/verification.json").read_text())
@@ -17,7 +18,7 @@ assert set(d["checks"]) == {
 }
 assert all(d["checks"].values())
 assert d["builders"]["a"]["observed_nar"] == d["builders"]["b"]["observed_nar"]
-for name in ("flake.lock", "gradle/libs.versions.toml", "nix/reproducibility-reference/deps.json"):
-    assert hashlib.sha256(Path(name).read_bytes()).hexdigest() == d["lock_sha256"][name], name
+expected = subprocess.check_output([sys.executable, "nix/verify-outputs.py", "--package", "split", "--locks", ".", "--inputs-only"], text=True)
+assert d["lock_sha256"] == {name: digest for digest, name in (line.split("  ", 1) for line in expected.splitlines())}
 with open(os.environ["GITHUB_ENV"], "a") as env:
     env.write("EXPECTED_NAR=" + d["builders"]["a"]["observed_nar"] + "\n")

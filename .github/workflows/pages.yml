@@ -25,8 +25,9 @@ jobs:
           done
           for file in nix/wasm-reference/deps.json nix/compose-catalogue/deps.json; do
             git ls-files --error-unmatch "$file" >/dev/null
-            python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert any(not k.startswith("!") for k in d)' "$file"
+            python3 nix/check-locks.py "$file"
           done
+          python3 nix/check-locks.py --npm-dir nix/wasm-reference/npm --npm-dir nix/compose-catalogue/npm
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
       - name: Configure Hestia binary cache
         id: hestia

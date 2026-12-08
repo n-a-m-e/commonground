@@ -30,7 +30,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     export HOME="$TMPDIR/home"
     mkdir -p "$HOME"
     if [ "''${IN_GRADLE_UPDATE_DEPS:-0}" != 1 ]; then
-      python3 -c 'import json,sys; assert any(not k.startswith("!") for k in json.load(open(sys.argv[1]))), "Unrecorded dependency manifest"' ${./deps.json}
+      python3 ${../check-locks.py} ${./deps.json}
     fi
   '';
   postCheck = ''
