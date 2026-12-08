@@ -12,8 +12,11 @@ in pkgs.rustPlatform.buildRustPackage {
   src = source;
   cargoLock.lockFile = source + "/Cargo.lock";
   buildFeatures = [ "jni" ];
-  cargoBuildFlags = [ "--lib" ];
+  cargoBuildFlags = [ "--locked" "--lib" ];
   nativeBuildInputs = with pkgs; [ pkg-config cmake perl jdk binutils ];
+  # Arti compression enables zstd-sys/pkg-config; use the same pinned native
+  # dependency as nixpkgs' Arti package. SQLite is bundled, TLS is rustls.
+  buildInputs = [ pkgs.zstd ];
   # Upstream integration tests can require live Tor. This gate is offline JNI only.
   doCheck = false;
   installPhase = ''

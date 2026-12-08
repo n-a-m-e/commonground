@@ -32,3 +32,7 @@ leak prevention, mobile packaging or TorJS. No live network is used by the
 JNI test. If successful, next independently rebuild the native artifact,
 then test the actual tor-kmp Ktor API and fail-closed transport on Linux.
 Do not change existing conformance gates or authorize deployment.
+
+## First native build failure and repair (2026-12-09)
+
+Run 48123733158 reached actual sandboxed Rust compilation using the upstream Cargo.lock. It failed at zstd-sys 2.1.2+zstd.1.5.7 because libzstd was missing from pkg-config. Inspected pinned Nixpkgs Arti packaging (pkgs/by-name/ar/arti/package.nix at 300bae71132bafa9129482de1f63f66e7dd22543): it supplies zstd as a normal build input. Use pinned pkgs.zstd (1.5.7) here, with no new crate version or toolchain. Do not copy unrelated OpenSSL/SQLite dependencies: tor-kmp explicitly uses rustls and static SQLite. Require Cargo --locked in addition to native offline build hook. Rerun only this isolated Tor workflow. No Kotlin wrapper, network connectivity or independent artifact equality established yet. No application or flake lock change.
