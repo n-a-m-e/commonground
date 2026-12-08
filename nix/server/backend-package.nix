@@ -1,18 +1,13 @@
 # Native Gradle packaging based on COM-60's independently rebuilt JVM reference.
-{ stdenvNoCC, gradle, jdk, python3, makeWrapper, src }:
-stdenvNoCC.mkDerivation (finalAttrs: {
+{ callPackage, gradle, jdk, python3, makeWrapper, src }:
+(callPackage ../gradle-package.nix {}) ./backend-deps.json (finalAttrs: {
   pname = "commonground-server";
-  version = "0.1.0";
   inherit src;
   sourceRoot = "source";
   nativeBuildInputs = [ gradle jdk python3 makeWrapper ];
   JAVA_HOME = jdk.home;
   # Initial candidate copied from the verified split reference; verify against
   # this narrower project before claiming the backend build is verified.
-  mitmCache = gradle.fetchDeps {
-    pkg = finalAttrs.finalPackage;
-    data = ./backend-deps.json;
-  };
   gradleBuildTask = ":server:installDist";
   gradleCheckTask = ":server:test";
   gradleUpdateTask = ":server:installDist :server:test";

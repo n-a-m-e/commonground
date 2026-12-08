@@ -1,5 +1,5 @@
 # Native Nixpkgs Gradle and NPM dependency caches for both Kotlin/Wasm builds.
-{ lib, stdenvNoCC, fetchNpmDeps, gradle, jdk, python312, nodejs,
+{ lib, callPackage, fetchNpmDeps, gradle, jdk, python312, nodejs,
   binaryen, src, depsFile, lockDir, reference ? false }:
 let
   npmLock = lockDir + "/package-lock.json";
@@ -11,12 +11,10 @@ let
   dist = (lib.optionalString reference "webApp/") + "build/dist/wasmJs/productionExecutable";
   module = if reference then "reference" else "commonground";
   task = if reference then ":webApp:wasmJsBrowserDistribution" else "wasmJsBrowserDistribution";
-in stdenvNoCC.mkDerivation (finalAttrs: {
+in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   pname = if reference then "commonground-wasm-reference-npm" else "commonground-compose-catalogue";
-  version = "0.1.0";
   inherit src;
   nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ];
-  mitmCache = gradle.fetchDeps { pkg = finalAttrs.finalPackage; data = depsFile; };
   gradleBuildTask = task;
   gradleUpdateTask = task;
   gradleFlags = [
