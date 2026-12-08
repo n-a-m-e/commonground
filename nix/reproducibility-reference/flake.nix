@@ -23,12 +23,13 @@
       ktor = import ./ktor-reference.nix { inherit reference; };
       compose = pkgs.callPackage ./compose-reference.nix { inherit ktor; };
       split = pkgs.callPackage ./split-reference.nix {
-        inherit gradle;
+        # Match production's pinned Nixpkgs default; no separate Gradle pin.
+        inherit (pkgs) gradle;
         src = ./split-project;
       };
     in {
       packages.${system} = {
-        default = reference;
+        default = split;
         inherit reference ktor compose split;
         update-deps = reference.mitmCache.updateScript;
         update-ktor-deps = ktor.mitmCache.updateScript;

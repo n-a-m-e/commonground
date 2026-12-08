@@ -5,6 +5,10 @@ on:
     paths:
       - 'nix/reproducibility-reference/split-project/**'
       - 'nix/reproducibility-reference/split-reference.nix'
+      - 'nix/reproducibility-reference/flake.nix'
+      - 'nix/reproducibility-reference/flake.lock'
+      - 'nix/reproducibility-reference/deps.json'
+      - '.github/workflows/native-independent-build.yml'
       - '.github/workflows/reproducibility-split.yml'
       - '.github/workflows/native-reference.yml'
   workflow_dispatch:
