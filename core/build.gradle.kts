@@ -17,8 +17,11 @@ kotlin {
         wasmJs { browser(bundler = KotlinBrowserBundler.NONE) }
     }
     sourceSets {
-        commonMain.dependencies { implementation(libs.kotlinx.serialization.json) }
-        commonTest.dependencies { implementation(kotlin("test")) }
+        commonMain.dependencies { implementation(libs.kotlinx.serialization.core) }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(libs.kotlinx.serialization.json)
+        }
     }
 }
 
