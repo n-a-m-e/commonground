@@ -13,14 +13,14 @@ jobs:
   reject-sqldelight:
     uses: ./.github/workflows/native-negative-dependencies.yml
     with:
-      producer-run: 47976533426
+      producer-run: 47991925047
       lock-artifact: unreviewed-split-candidate-locks
       flake-directory: nix/reproducibility-reference
       package: split
       artifact-prefix: split-sqldelight
       flake-sha256: ec8e1aaff0969faca875d2b6351f1280110be9c0d4715294ff4a93599a5a1228
-      deps-sha256: 845f675d277d86fb9d677cbd17a00f6987e2b9cd40487d83fd6135e85b9feb2f
-      expected-nar: sha256-CDKjLfCZZFhgZScyBxzi4iUUWaDNRULQpNFkAEvyTkQ=
+      deps-sha256: 4e06ccc6f714794ae2029b7b56f24f2be56a5d4ab946ad3e9dd36be593e5d57a
+      expected-nar: sha256-fI8wB7wzMJkWVM242ApgivwY9W43wv1xj/grAUyyuLE=
       dependency-group: https://repo.maven.apache.org/maven2
       dependency-key: app/cash/sqldelight#runtime-jvm/2.2.1
       dependency-hash: sha256-WDv4XMkOa5t4Exw31RR5OjWIAXgul3kKx56Xy68Hu9E=

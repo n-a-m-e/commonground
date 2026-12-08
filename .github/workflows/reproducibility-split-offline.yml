@@ -24,7 +24,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: unreviewed-split-candidate-locks
-          run-id: 47981316653
+          run-id: 47991925047
           github-token: ${{ github.token }}
           path: nix/reproducibility-reference
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
@@ -36,12 +36,12 @@ jobs:
       - name: Prepare locked developer environment and known-good outputs
         run: |
           set -euo pipefail
-          printf '%s\n' 'ec8e1aaff0969faca875d2b6351f1280110be9c0d4715294ff4a93599a5a1228  flake.lock' '845f675d277d86fb9d677cbd17a00f6987e2b9cd40487d83fd6135e85b9feb2f  deps.json' | sha256sum -c -
+          printf '%s\n' 'ec8e1aaff0969faca875d2b6351f1280110be9c0d4715294ff4a93599a5a1228  flake.lock' '4e06ccc6f714794ae2029b7b56f24f2be56a5d4ab946ad3e9dd36be593e5d57a  deps.json' | sha256sum -c -
           ref="path:$PWD#split"
           mkdir -p "$RUNNER_TEMP/offline-evidence" "$RUNNER_TEMP/offline-project" "$RUNNER_TEMP/offline-home" "$RUNNER_TEMP/offline-tmp"
           nix build "$ref.mitmCache" --no-link --no-update-lock-file --max-jobs 2 --option sandbox true --print-build-logs
           baseline=$(nix build "$ref" --no-link --no-update-lock-file --max-jobs 2 --option sandbox true --print-out-paths)
-          test "$(nix hash path --type sha256 "$baseline")" = 'sha256-c9RF8740uMuc2V9/9E25xYryXvb2hPMT99n6GWPV2y8='
+          test "$(nix hash path --type sha256 "$baseline")" = 'sha256-fI8wB7wzMJkWVM242ApgivwY9W43wv1xj/grAUyyuLE='
           printf '%s\n' "$baseline" > "$RUNNER_TEMP/offline-evidence/baseline-path.txt"
           nix print-dev-env "$ref" --no-update-lock-file > "$RUNNER_TEMP/offline-env.sh"
           cp -r split-project/. "$RUNNER_TEMP/offline-project/"
