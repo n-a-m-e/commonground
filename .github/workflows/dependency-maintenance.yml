@@ -56,6 +56,26 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+      - name: Verify test-only edits do not invalidate application derivation
+        run: |
+          set -euo pipefail
+          app=$(nix eval --raw --no-update-lock-file .#web.drvPath)
+          tests=$(nix eval --raw --no-update-lock-file .#web-conformance.drvPath)
+          maven=$(nix eval --raw --no-update-lock-file .#web.mitmCache.outPath)
+          npm=$(nix eval --raw --no-update-lock-file .#web.npmCache.outPath)
+          file=core/src/commonTest/kotlin/commonground/catalogue/CatalogueModelTest.kt
+          trap 'git show HEAD:"$file" > "$file"' EXIT
+          printf '\n// test-only source isolation regression\n' >> "$file"
+          test "$app" = "$(nix eval --raw --no-update-lock-file .#web.drvPath)"
+          test "$tests" != "$(nix eval --raw --no-update-lock-file .#web-conformance.drvPath)"
+          for package in web web-conformance; do
+            test "$maven" = "$(nix eval --raw --no-update-lock-file ".#$package.mitmCache.outPath")"
+            test "$npm" = "$(nix eval --raw --no-update-lock-file ".#$package.npmCache.outPath")"
+          done
+          git show HEAD:"$file" > "$file"
+          trap - EXIT
+          git diff --exit-code HEAD
+          echo 'Core test-only edit changes conformance derivation, not application or shared dependency caches'
       - name: Verify maintenance sees tracked uncommitted edits and rejects untracked inputs
         run: |
           nix run .#update-locks --no-update-lock-file -- --help

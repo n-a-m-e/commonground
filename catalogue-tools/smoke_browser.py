@@ -32,7 +32,7 @@ with tempfile.TemporaryDirectory() as directory:
                 page.wait_for_function("['pass', 'fail'].includes(document.documentElement.dataset.sqlProbe)", timeout=60000)
                 assert page.evaluate("document.documentElement.dataset.sqlProbe") == "pass", errors
                 assert not errors, errors
-                print("Bundler-free SQLDelight worker: create, insert, ordered query, rollback and Flow query passed")
+                print("Bundler-free SQLDelight worker: create, insert, ordered query, rollback and reactive Flow invalidation passed")
             else:
                 assert not sys.argv[2:], sys.argv[2:]
                 assert not (Path(sys.argv[1]) / "sql-probe").exists()

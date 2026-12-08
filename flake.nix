@@ -39,31 +39,40 @@
       root = ./.;
       fileset = catalogueFiles;
     };
+    webFiles = pkgs.lib.fileset.unions [
+      ./core
+      ./shared
+      ./webApp
+      ./sqlProbe
+      ./gradle
+      ./build.gradle.kts
+      ./settings.gradle.kts
+      ./gradle.properties
+    ];
     webSource = pkgs.lib.fileset.toSource {
       root = ./.;
-      fileset = pkgs.lib.fileset.unions [
-        ./core
-        ./shared
-        ./webApp
-        ./sqlProbe
-        ./gradle
-        ./build.gradle.kts
-        ./settings.gradle.kts
-        ./gradle.properties
-      ];
+      fileset = webFiles;
+    };
+    # Keep Gradle project definitions and npm workspace discovery unchanged.
+    # A pure core-test edit must not invalidate the deployable web compilation.
+    webApplicationSource = pkgs.lib.fileset.toSource {
+      root = ./.;
+      fileset = pkgs.lib.fileset.difference webFiles ./core/src/commonTest;
     };
     # Stable content-based catalogue identity, not a global Git commit.
     catalogueRevision = builtins.baseNameOf (toString catalogueSource);
-    composeCatalogue = pkgs.callPackage ./nix/wasm-build.nix {
+    # Native updateScript must still see every test and recording task.
+    recordingPackage = pkgs.callPackage ./nix/wasm-build.nix {
       src = webSource;
       lockDir = ./nix/compose-catalogue;
     };
-    # One native recorded Maven closure and npm cache; independent packaging tasks.
-    webConformance = pkgs.callPackage ./nix/wasm-build.nix {
-      src = webSource;
-      lockDir = ./nix/compose-catalogue;
+    composeCatalogue = recordingPackage.override {
+      src = webApplicationSource;
+      dependencyCache = recordingPackage.mitmCache;
+    };
+    webConformance = recordingPackage.override {
       conformance = true;
-      dependencyCache = composeCatalogue.mitmCache;
+      dependencyCache = recordingPackage.mitmCache;
     };
     sourceRevision = if self ? rev then self.rev else self.dirtyRev or "local build";
     docs = import ./nix/documentation.nix {
@@ -178,8 +187,6 @@
       review-dates = reviewDates;
       update-locks = updateLocks;
       verify-build = verifyBuild;
-      inherit (pkgs) prefetch-npm-deps;
-      compose-catalogue = composeCatalogue;
       web-conformance = webConformance;
       wasm-reference = wasmReference;
       wasm-reference-deps-update = wasmReference.mitmCache.updateScript;
