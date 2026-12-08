@@ -1,0 +1,106 @@
+name: COM-60 Ktor controlled dependency change
+on:
+  push:
+    branches: [COM-60-reproducibility-conformance]
+    paths: ['.github/workflows/reproducibility-ktor-update.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+defaults:
+  run:
+    shell: bash
+    working-directory: nix/reproducibility-reference
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unreviewed-ktor-candidate-locks
+          run-id: 47954494871
+          github-token: ${{ github.token }}
+          path: nix/reproducibility-reference
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
+        with:
+          version: v3.1.0
+          upstream-cache-filter: true
+          read-only: true
+      - name: Validate the exact baseline
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'ec8e1aaff0969faca875d2b6351f1280110be9c0d4715294ff4a93599a5a1228  flake.lock' 'a6e945875bb016ec58da68ce07594117478778cbd35b8a11a3334aaec43a38ed  deps.json' | sha256sum -c -
+          out=$(nix build "path:$PWD#ktor" --no-link --no-update-lock-file --option sandbox true --print-build-logs --print-out-paths)
+          test "$(nix hash path --type sha256 "$out")" = 'sha256-Ns6T33HJDVID+RNDHttftbJ8y5GxkAOdi6Fk/WK7Zj0='
+          mkdir -p "$RUNNER_TEMP/update-evidence"
+          cp flake.lock "$RUNNER_TEMP/update-evidence/original-flake.lock"
+          cp deps.json "$RUNNER_TEMP/update-evidence/original-deps.json"
+      - name: Deliberately change Ktor 3.3.1 to 3.3.0
+        run: |
+          set -euo pipefail
+          # Synthetic downgrade solely to test explicit lock maintenance.
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("ktor-reference.nix")
+          t=p.read_text()
+          assert t.count("3.3.1")==5
+          p.write_text(t.replace("3.3.1","3.3.0"))
+          PY
+          git diff -- ktor-reference.nix > "$RUNNER_TEMP/update-evidence/fixture-change.patch"
+          if nix build "path:$PWD#ktor" --no-link --no-update-lock-file --option sandbox true --print-build-logs > "$RUNNER_TEMP/update-evidence/stale-lock.log" 2>&1; then
+            echo "Stale dependency lock unexpectedly allowed changed dependency" >&2
+            exit 1
+          fi
+          grep -E 'ktor-server-(core|netty)(-jvm)?:3\.3\.0|ktor-server-(core|netty)(-jvm)?-3\.3\.0' "$RUNNER_TEMP/update-evidence/stale-lock.log"
+          grep -Ei 'could not (find|resolve|download)|404|not found' "$RUNNER_TEMP/update-evidence/stale-lock.log"
+          if grep -Eq 'error: cannot download .* from any mirror' "$RUNNER_TEMP/update-evidence/stale-lock.log"; then exit 1; fi
+          cmp deps.json "$RUNNER_TEMP/update-evidence/original-deps.json"
+      - name: Explicitly record candidate for changed dependency
+        run: |
+          set -euo pipefail
+          nix flake archive --json --no-update-lock-file "path:$PWD" > "$RUNNER_TEMP/reference-inputs.json"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          nix build "path:$PWD#update-ktor-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
+          "$RUNNER_TEMP/gradle-updater"
+          python3 - <<'PY'
+          import json, os
+          before=json.load(open(os.environ["RUNNER_TEMP"]+"/update-evidence/original-deps.json"))
+          after=json.load(open("deps.json"))
+          group="https://repo.maven.apache.org/maven2"
+          old="io/ktor#ktor-server-core-jvm/3.3.1"
+          new="io/ktor#ktor-server-core-jvm/3.3.0"
+          assert old in before[group] and new not in before[group]
+          assert new in after[group] and "jar" in after[group][new]
+          assert before[group][old]["jar"] != after[group][new]["jar"]
+          assert before != after
+          PY
+          cmp flake.lock "$RUNNER_TEMP/update-evidence/original-flake.lock"
+          cp deps.json "$RUNNER_TEMP/update-evidence/updated-deps.json"
+          diff -u "$RUNNER_TEMP/update-evidence/original-deps.json" deps.json > "$RUNNER_TEMP/update-evidence/deps.diff" || test "$?" = 1
+          # A second explicit recording must give the same candidate bytes.
+          nix build "path:$PWD#update-ktor-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
+          "$RUNNER_TEMP/gradle-updater"
+          cmp deps.json "$RUNNER_TEMP/update-evidence/updated-deps.json"
+      - name: Validate candidate in sandbox and force rebuild
+        run: |
+          set -euo pipefail
+          nix build "path:$PWD#ktor" --no-link --no-update-lock-file --option sandbox true --print-build-logs
+          nix build "path:$PWD#ktor" --no-link --no-update-lock-file --option sandbox true --rebuild --keep-failed --print-build-logs
+          out=$(nix build "path:$PWD#ktor" --no-link --no-update-lock-file --print-out-paths)
+          test -f "$out/application/lib/ktor-server-core-jvm-3.3.0.jar"
+          test ! -e "$out/application/lib/ktor-server-core-jvm-3.3.1.jar"
+          nix hash path --type sha256 "$out" | tee "$RUNNER_TEMP/update-evidence/nar-hash.txt"
+          test "$(cat "$RUNNER_TEMP/update-evidence/nar-hash.txt")" != 'sha256-Ns6T33HJDVID+RNDHttftbJ8y5GxkAOdi6Fk/WK7Zj0='
+          cmp deps.json "$RUNNER_TEMP/update-evidence/updated-deps.json"
+          cmp flake.lock "$RUNNER_TEMP/update-evidence/original-flake.lock"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ktor-controlled-change-evidence
+          path: ${{ runner.temp }}/update-evidence/
+          if-no-files-found: error
