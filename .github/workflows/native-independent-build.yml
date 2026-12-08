@@ -22,7 +22,56 @@ permissions:
   contents: read
   actions: read
 jobs:
+  prepare-dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ inputs.flake-directory }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ inputs.lock-artifact }}
+          path: ${{ inputs.flake-directory }}
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Configure existing Hestia dependency cache
+        uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
+        with:
+          version: v3.1.0
+          upstream-cache-filter: true
+          read-only: false
+      - name: Prepare only locked Maven dependency closure
+        env:
+          PACKAGE: ${{ inputs.package }}
+        run: |
+          set -euo pipefail
+          ref="path:$PWD#$PACKAGE"
+          deps="$ref.mitmCache"
+          # The application is never built or uploaded by this job.
+          app_out=$(nix eval --raw --no-update-lock-file "$ref.outPath")
+          dep_out=$(nix eval --raw --no-update-lock-file "$deps.outPath")
+          test "$app_out" != "$dep_out"
+          for attempt in 1 2 3; do
+            log="$RUNNER_TEMP/prepare-dependencies-$attempt.log"
+            if nix build "$deps" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --print-build-logs 2>&1 | tee "$log"; then
+              break
+            fi
+            if [[ "$attempt" == 3 ]] || ! grep -Eq 'curl: \(22\) The requested URL returned error: 429' "$log" || ! grep -Eq 'error: cannot download .* from any mirror' "$log" || grep -Eqi 'hash mismatch' "$log"; then
+              exit 1
+            fi
+            sleep "$((45 * attempt))"
+          done
+          test -d "$dep_out"
+          test ! -e "$app_out"
+          nix path-info -r "$dep_out"
+          nix hash path --type sha256 "$dep_out"
+          printf 'Prepared locked Maven dependency closure: %s\n' "$dep_out"
   build:
+    needs: prepare-dependencies
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -42,6 +91,12 @@ jobs:
           name: ${{ inputs.lock-artifact }}
           path: ${{ inputs.flake-directory }}
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - name: Read-only Hestia dependency substitution
+        uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
+        with:
+          version: v3.1.0
+          upstream-cache-filter: true
+          read-only: true
       - name: Build and force rebuild from identical locked inputs
         env:
           PACKAGE: ${{ inputs.package }}
@@ -51,6 +106,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/evidence"
           test -s flake.lock
           test -s deps.json
+          # Prepare the dependency closure without compiling the application.
+          nix build "$ref.mitmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
           sha256sum flake.lock deps.json > "$RUNNER_TEMP/evidence/inputs.txt"
           # Limit concurrent fixed-output downloads to reduce Maven rate limiting.
           # Only retry an initial build with explicit HTTP 429 download evidence.
