@@ -52,3 +52,35 @@ jobs:
           name: server-integration-output
           path: server-evidence/
           if-no-files-found: error
+
+  kotlin-backend:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require hardware virtualisation
+        run: |
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+        with:
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+      - name: Build and test Kotlin backend
+        run: nix build .#backend --no-update-lock-file --option sandbox true --print-build-logs
+      - name: Boot and test backend VM
+        run: |
+          set -o pipefail
+          mkdir -p backend-evidence
+          nix build .#backend-integration --no-update-lock-file --option sandbox true --print-build-logs --out-link result-backend-vm 2>&1 | tee backend-evidence/vm.log
+          git diff --exit-code HEAD
+          printf 'commit=%s\nresult=%s\n' "$(git rev-parse HEAD)" "$(readlink -f result-backend-vm)" > backend-evidence/receipt.txt
+      - name: Upload backend test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-integration-output
+          path: backend-evidence/
+          if-no-files-found: warn

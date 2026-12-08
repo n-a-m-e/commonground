@@ -150,6 +150,7 @@
     packages.${system} = {
       default = site;
       inherit backend;
+      backend-integration = pkgs.testers.runNixOSTest (import ./nix/server/tests/backend.nix { inherit backend; });
       backend-deps-update = backend.mitmCache.updateScript;
       # Explicit VM target: separate from static Pages checks.
       server-integration = pkgs.testers.runNixOSTest (import ./nix/server/tests/integration.nix);
@@ -166,6 +167,10 @@
       gradle-deps-update = composeCatalogue.mitmCache.updateScript;
     };
     nixosModules.server = import ./nix/server/default.nix;
+    nixosModules.backend = { ... }: {
+      imports = [ ./nix/server/backend-service.nix ];
+      commonground.backend.package = backend;
+    };
     devShells.${system} = {
       default = updateShell;
     };
