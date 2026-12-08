@@ -18,7 +18,7 @@
 
 **Technical approach.** NixOS, PostgreSQL and native services; Hetzner-first direction; no unnecessary orchestration.
 
-**Development evidence.** Shared native NixOS module and disposable VM integration test are under development in `nix/server/` (COM-63). PostgreSQL and Synapse use local storage; no production deployment or external credentials are required. Verification is pending CI; this does not establish application-level authorisation, encryption or production readiness.
+**Development evidence.** Shared native NixOS module and disposable VM integration test are under development in `nix/server/` (COM-63). PostgreSQL and Synapse use local storage; no production deployment or external credentials are required. The initial two-VM PostgreSQL/Synapse assertions completed in [CI run 48159426939](https://github.com/n-a-m-e/commonground/actions/runs/48159426939); the workflow failed only during artifact upload, which has since been corrected. A separate native Ktor backend VM test is under development; this does not establish application-level authorisation, encryption or production readiness.
 
 **Comparison.** Related reference records identify possible alternatives; precise equivalence and differences require review. 
 
