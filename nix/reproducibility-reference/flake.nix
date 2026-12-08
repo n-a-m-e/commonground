@@ -20,12 +20,14 @@
         inherit gradle;
         src = fixture-source.outPath + "/tests/fixtures/kotlin-app";
       };
+      ktor = import ./ktor-reference.nix { inherit reference; };
     in {
       packages.${system} = {
         default = reference;
-        inherit reference;
+        inherit reference ktor;
         update-deps = reference.mitmCache.updateScript;
+        update-ktor-deps = ktor.mitmCache.updateScript;
       };
-      checks.${system}.reference = reference;
+      checks.${system} = { inherit reference ktor; };
     };
 }
