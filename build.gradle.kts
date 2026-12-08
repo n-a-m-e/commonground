@@ -23,6 +23,7 @@ kotlin {
     sourceSets {
         commonMain {
             dependencies {
+                implementation(project(":core"))
                 implementation(libs.compose.runtime)
                 implementation(libs.kotlinx.serialization.json)
                 implementation(libs.kotlinx.coroutines.core)

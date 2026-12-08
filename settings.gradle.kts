@@ -28,3 +28,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "commonground"
+
+include(":core")

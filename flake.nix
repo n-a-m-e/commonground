@@ -43,6 +43,7 @@
       root = ./.;
       fileset = pkgs.lib.fileset.unions [
         ./src
+        ./core
         ./gradle
         ./build.gradle.kts
         ./settings.gradle.kts
