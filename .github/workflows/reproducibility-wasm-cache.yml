@@ -1,0 +1,63 @@
+name: COM-60 native npm cache compatibility
+on:
+  push:
+    branches: [COM-60-reproducibility-conformance]
+    paths:
+      - 'nix/reproducibility-reference/wasm-cache-experiment.nix'
+      - '.github/workflows/reproducibility-wasm-cache.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    if: github.ref == 'refs/heads/COM-60-reproducibility-conformance'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: web
+            baseline: web
+            lock-dir: nix/compose-catalogue
+          - target: reference
+            baseline: wasm-reference
+            lock-dir: nix/wasm-reference
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
+        with:
+          version: v3.1.0
+          upstream-cache-filter: true
+          read-only: true
+      - name: Compare existing and read-only npm cache builds
+        env:
+          TARGET: ${{ matrix.target }}
+          BASELINE: ${{ matrix.baseline }}
+          LOCK_DIR: ${{ matrix.lock-dir }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/npm-evidence"
+          evidence="$RUNNER_TEMP/npm-evidence"
+          sha256sum flake.lock "$LOCK_DIR/deps.json" "$LOCK_DIR/npm/package-lock.json" "$LOCK_DIR/npm/cache.hash" > "$evidence/inputs.txt"
+          baseline=$(nix build "path:$PWD#$BASELINE" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs --print-out-paths)
+          candidate=$(nix build "path:$PWD#wasm-cache-experiment-$TARGET" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs --print-out-paths 2> >(tee "$evidence/candidate.log" >&2))
+          grep -F 'Using native read-only npm cache:' "$evidence/candidate.log"
+          test "$baseline" != "$candidate"
+          nix hash path --type sha256 "$baseline" > "$evidence/baseline-nar.txt"
+          nix hash path --type sha256 "$candidate" > "$evidence/candidate-nar.txt"
+          cat "$evidence/"*-nar.txt
+          cmp "$evidence/baseline-nar.txt" "$evidence/candidate-nar.txt"
+          diff -qr "$baseline" "$candidate"
+          sha256sum -c "$evidence/inputs.txt"
+          git diff --exit-code HEAD
+          echo "Read-only native npm cache produced identical distribution"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: npm-cache-compatibility-${{ matrix.target }}
+          path: ${{ runner.temp }}/npm-evidence/
+          if-no-files-found: error
