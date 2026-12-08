@@ -1,0 +1,67 @@
+name: Native tor-kmp conformance
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'nix/tor-native-probe.nix'
+      - 'nix/TorBridge.java'
+      - 'nix/verify-tor-native.sh'
+      - '.github/workflows/tor-native-probe.yml'
+      - '.github/actions/setup-nix/action.yml'
+      - 'flake.lock'
+permissions:
+  contents: read
+jobs:
+  native-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        builder: [a, b]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: AndroidPoet/tor-kmp
+          ref: 991d6c0adef6a61d46f90848088fd748336cdcb4
+          path: upstream-tor
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+        with:
+          cache: read-only
+      - name: Build native source and exercise JNI offline
+        run: bash nix/verify-tor-native.sh upstream-tor "$RUNNER_TEMP/tor-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: tor-native-probe-evidence-${{ matrix.builder }}
+          path: ${{ runner.temp }}/tor-evidence/
+          if-no-files-found: error
+  compare:
+    needs: native-linux
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: tor-native-probe-evidence-a
+          path: builder-a
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: tor-native-probe-evidence-b
+          path: builder-b
+      - name: Compare independently compiled native artifacts
+        run: |
+          set -euo pipefail
+          for file in upstream-commit.txt cargo-lock-sha256.txt flake-lock.txt nar-hash.txt files.txt; do
+            test -s "builder-a/$file"
+            cmp "builder-a/$file" "builder-b/$file"
+          done
+          for builder in a b; do
+            grep -F 'tor-kmp native library loaded and JNI call returned 32 bytes' "builder-$builder/build.log"
+          done
+          cat builder-a/nar-hash.txt builder-a/files.txt
+          echo 'Independent native Tor outputs match'

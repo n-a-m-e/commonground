@@ -1,0 +1,22 @@
+name: CommonGround Nix setup
+description: Install pinned Nix and optionally configure the existing Hestia cache
+inputs:
+  cache:
+    description: none, read-only, or write (dependency preparation / authorised deployment)
+    default: none
+runs:
+  using: composite
+  steps:
+    - name: Validate cache policy
+      shell: bash
+      env:
+        CACHE_MODE: ${{ inputs.cache }}
+      run: |
+        case "$CACHE_MODE" in none|read-only|write) ;; *) exit 2 ;; esac
+    - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+    - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
+      if: inputs.cache != 'none'
+      with:
+        version: v3.1.0
+        upstream-cache-filter: true
+        read-only: ${{ inputs.cache == 'read-only' }}
