@@ -44,11 +44,7 @@ jobs:
           evidence="$RUNNER_TEMP/npm-evidence"
           mkdir -p "$evidence"
           sha256sum flake.lock gradle/libs.versions.toml nix/{compose-catalogue,wasm-reference}/{deps.json,npm/package-lock.json,npm/cache.hash} > "$evidence/inputs.txt"
-          nix flake check --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs 2>&1 | tee "$evidence/flake-check.log"
-          web=$(nix build .#web --no-link --no-update-lock-file --print-out-paths)
-          reference=$(nix build .#wasm-reference --no-link --no-update-lock-file --print-out-paths)
-          nix hash path --type sha256 "$web" | tee "$evidence/web-nar.txt"
-          nix hash path --type sha256 "$reference" | tee "$evidence/reference-nar.txt"
+          bash nix/verify-build.sh site web "$evidence"
           test "$(cat "$evidence/web-nar.txt")" = "sha256-tFzhNUHXKMhZVAaujsjdhq8i6D3AqqGa6tUEt8wqhqw="
           test "$(cat "$evidence/reference-nar.txt")" = "sha256-t4trXL1YuMZRd/ASBmtwFKE3RiAV8CGsJLUOr2HaYv0="
           python3 - "$evidence" <<'PY'
@@ -62,10 +58,6 @@ jobs:
               assert all(d["checks"].values())
               assert d["builders"]["a"]["observed_nar"] == Path(sys.argv[1], f"{name}-nar.txt").read_text().strip()
           PY
-          nix run .#review-dates --no-update-lock-file
-          nix build .#site --no-update-lock-file --option sandbox true --out-link result-site
-          nix run .#browser-smoke --no-update-lock-file -- result-site 2>&1 | tee "$evidence/site-browser.log"
-          nix run .#browser-smoke --no-update-lock-file -- "$reference" 2>&1 | tee "$evidence/reference-browser.log"
           sha256sum -c "$evidence/inputs.txt"
           git diff --exit-code HEAD
           echo "Native Wasm regression: independent receipts, expected distributions and browser checks passed"

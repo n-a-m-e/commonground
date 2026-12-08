@@ -26,6 +26,14 @@ cd "$repo"
 # Nix Git flakes include tracked working-tree files, not untracked files.
 # Fail explicitly instead of silently omitting new dependency inputs.
 paths=(src gradle build.gradle.kts settings.gradle.kts gradle.properties)
+if [[ "$target" == split && "$check_only" == false ]]; then
+    paths=(nix/reproducibility-reference/split-project gradle)
+    untracked="$(git ls-files --others --exclude-standard -- "${paths[@]}")"
+    if [[ -n "$untracked" ]]; then
+        printf 'Untracked build inputs; add them to Git before recording:\n%s\n' "$untracked" >&2
+        exit 1
+    fi
+fi
 if [[ "$target" == all || "$target" == web || "$check_only" == true ]]; then
     untracked="$(git ls-files --others --exclude-standard -- "${paths[@]}")"
     if [[ -n "$untracked" ]]; then

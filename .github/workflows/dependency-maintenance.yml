@@ -62,9 +62,7 @@ jobs:
           git add -N gradle/maintenance-untracked-test.txt
           nix run .#update-locks --no-update-lock-file -- --check-source
   refresh:
-    # Explicit one-commit experiment; ordinary pushes still never record locks.
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.target != 'split') || (github.event_name == 'push' && github.ref == 'refs/heads/COM-60-reproducibility-conformance' && github.event.head_commit.message == 'COM-60: consolidate build helpers and exercise independent Wasm relock')
+    if: github.event_name == 'workflow_dispatch' && inputs.target != 'split'
     needs: source-selection
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -81,9 +79,9 @@ jobs:
           cache: read-only
       - name: Record candidate dependency locks
         env:
-          TARGET: ${{ github.event_name == 'push' && 'all' || inputs.target }}
-          GRADLE_ONLY: ${{ inputs.gradle_only || false }}
-          REQUIRE_UNCHANGED: ${{ github.event_name == 'push' || inputs.require_unchanged }}
+          TARGET: ${{ inputs.target }}
+          GRADLE_ONLY: ${{ inputs.gradle_only }}
+          REQUIRE_UNCHANGED: ${{ inputs.require_unchanged }}
           USE_BWRAP: '0'
         run: |
           set -euo pipefail
@@ -94,24 +92,16 @@ jobs:
           if [[ "$GRADLE_ONLY" == true ]]; then args+=(--gradle-only); fi
           nix run .#update-locks --no-update-lock-file -- "${args[@]}"
           git diff HEAD -- flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm > dependency-locks.patch
-      - name: Validate candidate locks in native sandbox
-        run: |
-          set -euo pipefail
-          nix flake check --no-update-lock-file --option sandbox true --print-build-logs
-          nix run .#review-dates --no-update-lock-file
-          nix build .#site --no-update-lock-file --out-link result-site
-          nix run .#browser-smoke --no-update-lock-file -- result-site
-          reference=$(nix build .#wasm-reference --no-update-lock-file --no-link --print-out-paths)
-          nix run .#browser-smoke --no-update-lock-file -- "$reference"
-          if [[ "${{ github.event_name == 'push' || inputs.require_unchanged }}" == true ]]; then
+          if [[ "$REQUIRE_UNCHANGED" == true ]]; then
             sha256sum -c "$RUNNER_TEMP/recording-inputs.txt"
             git diff --exit-code HEAD
           fi
+          git diff --exit-code -- flake.lock gradle/libs.versions.toml
           git rev-parse HEAD > candidate-base.txt
-      - name: Publish reviewed-by-CI candidate files for human review
+      - name: Upload independent recorder candidate (not yet verified)
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: verified-dependency-lock-candidates-${{ matrix.recorder }}
+          name: wasm-lock-candidate-${{ matrix.recorder }}
           path: |
             candidate-base.txt
             dependency-locks.patch
@@ -129,11 +119,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: verified-dependency-lock-candidates-a
+          name: wasm-lock-candidate-a
           path: candidate-a
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: verified-dependency-lock-candidates-b
+          name: wasm-lock-candidate-b
           path: candidate-b
       - name: Require independently recorded Wasm manifests and npm caches to match
         run: |
@@ -141,6 +131,57 @@ jobs:
           diff -r candidate-a candidate-b
           (cd candidate-a; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum)
           echo "Independent Wasm dependency recording: all candidate bytes match"
+  validate-wasm:
+    needs: compare-wasm
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: wasm-lock-candidate-a
+          path: candidate
+      - uses: ./.github/actions/setup-nix
+        with:
+          cache: read-only
+      - name: Validate the matching candidate from both recorders
+        env:
+          REQUIRE_UNCHANGED: ${{ inputs.require_unchanged }}
+        run: |
+          set -euo pipefail
+          test "$(cat candidate/candidate-base.txt)" = "$GITHUB_SHA"
+          cmp flake.lock candidate/flake.lock
+          for dir in nix/compose-catalogue nix/wasm-reference; do
+            for file in deps.json npm/package-lock.json npm/cache.hash; do
+              if [[ "$REQUIRE_UNCHANGED" == true ]]; then
+                cmp "$dir/$file" "candidate/$dir/$file"
+              fi
+              cp "candidate/$dir/$file" "$dir/$file"
+            done
+          done
+          git diff HEAD -- flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm > "$RUNNER_TEMP/applied.patch"
+          cmp "$RUNNER_TEMP/applied.patch" candidate/dependency-locks.patch
+          # Build the exact matched candidate; no recording or Git mutation.
+          sha256sum flake.lock gradle/libs.versions.toml nix/{compose-catalogue,wasm-reference}/{deps.json,npm/package-lock.json,npm/cache.hash} > "$RUNNER_TEMP/validation-inputs.txt"
+          bash nix/verify-build.sh site web "$RUNNER_TEMP/candidate-evidence"
+          sha256sum -c "$RUNNER_TEMP/validation-inputs.txt"
+          git diff HEAD -- flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm | cmp - candidate/dependency-locks.patch
+          git diff --exit-code HEAD -- . ':!nix/wasm-reference/deps.json' ':!nix/wasm-reference/npm' ':!nix/compose-catalogue/deps.json' ':!nix/compose-catalogue/npm'
+      - name: Publish matching, sandbox-verified candidate for human review
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: verified-dependency-lock-candidates
+          path: candidate/
+          if-no-files-found: error
+      - name: Preserve candidate verification evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: wasm-candidate-validation-evidence
+          path: ${{ runner.temp }}/candidate-evidence/
+          if-no-files-found: warn
   record:
     if: github.event_name == 'workflow_dispatch' && inputs.target == 'split' && github.ref == 'refs/heads/COM-60-reproducibility-conformance'
     needs: source-selection

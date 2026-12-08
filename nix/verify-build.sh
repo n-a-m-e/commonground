@@ -2,7 +2,7 @@
 # Native package verification shared by local developers and CI workers.
 # Use separate clean builders for independent evidence; local rebuild alone is not independence.
 set -euo pipefail
-mode="${1:?Specify prepare, build or compare}"
+mode="${1:?Specify prepare, build, compare or site}"
 PACKAGE="${2:?Specify split, web or wasm-reference}"
 evidence="$(realpath -m "${3:?Specify evidence directory}")"
 shift 3
@@ -56,6 +56,19 @@ nix hash path --type sha256 "$out" > "$evidence/nar-hash.txt"
 (cd "$out"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$evidence/files.txt"
 sha256sum -c "$evidence/inputs.txt"
 tar -C "$out" -cf "$evidence/output.tar" .
+    ;;
+site)
+    # Shared sandbox, catalogue and browser gate for committed or recorded locks.
+    [[ "$PACKAGE" == web ]]
+    nix flake check --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs 2>&1 | tee "$evidence/flake-check.log"
+    web=$(nix build .#web --no-link --no-update-lock-file --print-out-paths)
+    reference=$(nix build .#wasm-reference --no-link --no-update-lock-file --print-out-paths)
+    nix hash path --type sha256 "$web" | tee "$evidence/web-nar.txt"
+    nix hash path --type sha256 "$reference" | tee "$evidence/reference-nar.txt"
+    nix run .#review-dates --no-update-lock-file
+    site=$(nix build .#site --no-update-lock-file --option sandbox true --no-link --print-out-paths)
+    nix run .#browser-smoke --no-update-lock-file -- "$site" 2>&1 | tee "$evidence/site-browser.log"
+    nix run .#browser-smoke --no-update-lock-file -- "$reference" 2>&1 | tee "$evidence/reference-browser.log"
     ;;
 compare)
     producer_run="${1:?Specify producer run}"
