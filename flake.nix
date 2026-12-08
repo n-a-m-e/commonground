@@ -50,7 +50,10 @@
     webSource = pkgs.lib.fileset.toSource {
       root = ./.;
       fileset = pkgs.lib.fileset.unions [
-        ./src
+        ./core
+        ./shared
+        ./webApp
+        ./sqlProbe
         ./gradle
         ./build.gradle.kts
         ./settings.gradle.kts
@@ -59,8 +62,15 @@
     };
     # Stable content-based catalogue identity, not a global Git commit.
     catalogueRevision = builtins.baseNameOf (toString catalogueSource);
-    composeCatalogue = pkgs.callPackage ./nix/compose-catalogue/package.nix {
+    recordingPackage = pkgs.callPackage ./nix/wasm-build.nix {
       src = webSource;
+      depsFile = ./nix/compose-catalogue/deps.json;
+      lockDir = ./nix/compose-catalogue/npm;
+    };
+    composeCatalogue = recordingPackage;
+    webConformance = recordingPackage.override {
+      conformance = true;
+      dependencyCache = recordingPackage.mitmCache;
     };
     sourceRevision = if self ? rev then self.rev else self.dirtyRev or "local build";
     docs = import ./nix/documentation.nix {
@@ -100,6 +110,8 @@
     site = pkgs.runCommand "commonground-pages" { nativeBuildInputs = [ pkgs.python312 ]; inherit sourceRevision; } ''
       mkdir -p "$out"
       cp -r ${composeCatalogue}/. "$out/"
+      test ! -e "$out/sql-probe"
+      test ! -e "$out/sqlprobe.mjs"
       test ! -e "$out/features"
       mkdir "$out/features"
       cp -r ${documentation}/. "$out/features/"
@@ -162,6 +174,7 @@
       inherit site documentation;
       catalogue-json = catalogueJson;
       web = composeCatalogue;
+      web-conformance = webConformance;
       browser-smoke = browserSmoke;
       review-dates = reviewDates;
       update-locks = updateLocks;
@@ -183,6 +196,7 @@
       catalogue = catalogueJson;
       documentation = documentation;
       web = composeCatalogue;
+      web-conformance = webConformance;
       dependency-locks = lockCheck;
       schema = docs.schemaCheck;
       structure = structureCheck;

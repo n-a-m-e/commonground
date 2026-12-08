@@ -81,6 +81,8 @@ jobs:
           nix run .#review-dates --no-update-lock-file -- --as-of "$(TZ=Australia/Sydney date +%F)"
           nix build .#site --no-update-lock-file --out-link result-site
           nix run .#browser-smoke --no-update-lock-file -- result-site
+          nix build .#web-conformance --no-update-lock-file --option sandbox true --out-link result-web-conformance
+          nix run .#browser-smoke --no-update-lock-file -- result-web-conformance --sql-probe
           git rev-parse HEAD > candidate-base.txt
       - name: Publish reviewed-by-CI candidate files for human review
         uses: actions/upload-artifact@v4

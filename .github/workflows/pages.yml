@@ -63,6 +63,8 @@ jobs:
         run: |
           start=$(date +%s)
           nix run .#browser-smoke --no-update-lock-file -- result-site
+          nix build .#web-conformance --no-update-lock-file --option sandbox true --out-link result-web-conformance
+          nix run .#browser-smoke --no-update-lock-file -- result-web-conformance --sql-probe
           echo "| Browser smoke | — | $(( $(date +%s) - start )) | — |" >> "$GITHUB_STEP_SUMMARY"
       - name: Save verified output
         uses: actions/upload-artifact@v4

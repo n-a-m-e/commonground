@@ -24,19 +24,31 @@ with tempfile.TemporaryDirectory() as directory:
                 f"{response.status}: {response.url}") if response.status >= 400
                 and not response.url.endswith("/favicon.ico") else None)
             url = f"http://127.0.0.1:{server.server_port}/commonground/"
-            is_catalogue = (Path(sys.argv[1]) / "features/catalogue.json").is_file()
-            if is_catalogue:
-                with page.expect_response(lambda r: r.url.endswith("/features/catalogue.json"), timeout=60000) as response:
-                    page.goto(url)
-                assert response.value.status == 200
-                data = response.value.json()
-                assert data["schema_version"] == 1 and any(r["type"] == "feature" for r in data["records"])
-                page.wait_for_function("document.documentElement.dataset.catalogueReady === 'true'", timeout=60000)
+            if sys.argv[2:] == ["--sql-probe"]:
+                # Test-only output, hosted at a subpath. Never silently skip a missing probe.
+                assert (Path(sys.argv[1]) / "sql-probe/index.html").is_file()
+                page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url) else route.abort())
+                page.goto(url + "sql-probe/")
+                page.wait_for_function("['pass', 'fail'].includes(document.documentElement.dataset.sqlProbe)", timeout=60000)
+                assert page.evaluate("document.documentElement.dataset.sqlProbe") == "pass", errors
+                assert not errors, errors
+                print("Bundler-free SQLDelight worker: create, insert, ordered query, rollback and reactive Flow invalidation passed")
             else:
-                page.goto(url)
-            page.locator("canvas").first.wait_for(state="visible", timeout=60_000)
-            page.wait_for_timeout(1000)
-            assert not errors, errors
+                assert not sys.argv[2:], sys.argv[2:]
+                assert not (Path(sys.argv[1]) / "sql-probe").exists()
+                is_catalogue = (Path(sys.argv[1]) / "features/catalogue.json").is_file()
+                if is_catalogue:
+                    with page.expect_response(lambda r: r.url.endswith("/features/catalogue.json"), timeout=60000) as response:
+                        page.goto(url)
+                    assert response.value.status == 200
+                    data = response.value.json()
+                    assert data["schema_version"] == 1 and any(r["type"] == "feature" for r in data["records"])
+                    page.wait_for_function("document.documentElement.dataset.catalogueReady === 'true'", timeout=60000)
+                else:
+                    page.goto(url)
+                page.locator("canvas").first.wait_for(state="visible", timeout=60_000)
+                page.wait_for_timeout(1000)
+                assert not errors, errors
             browser.close()
     finally:
         server.shutdown()

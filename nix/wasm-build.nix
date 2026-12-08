@@ -1,6 +1,7 @@
-# Native Nixpkgs Gradle and NPM dependency caches for both Kotlin/Wasm builds.
-{ lib, callPackage, fetchNpmDeps, gradle, jdk, python312, nodejs,
-  binaryen, src, depsFile, lockDir, reference ? false }:
+# Native Nixpkgs Gradle and npm dependency caches. Production and test distributions stay separate.
+{ lib, callPackage, fetchNpmDeps, fetchurl, gradle, jdk, python312, nodejs,
+  binaryen, src, depsFile, lockDir, reference ? false,
+  conformance ? false, dependencyCache ? null }:
 let
   npmLock = lockDir + "/package-lock.json";
   npmCache = fetchNpmDeps {
@@ -8,19 +9,27 @@ let
     hash = lib.removeSuffix "\n" (builtins.readFile (lockDir + "/cache.hash"));
     fetcherVersion = 1;
   };
-  dist = (lib.optionalString reference "webApp/") + "build/dist/wasmJs/productionExecutable";
+  sqlWorker = fetchurl {
+    url = "https://raw.githubusercontent.com/sqldelight/sqldelight/fbfb075189298949e4e11a2559f272518903fe55/drivers/web-worker-driver/sqljs/sqljs.worker.js";
+    hash = "sha256-F8Ucdb6z3x8JXaaLyDajMShybNqgjglpc8ScyYH1fhc=";
+  };
+  dist = "webApp/build/dist/wasmJs/productionExecutable";
   module = if reference then "reference" else "commonground";
-  task = if reference then ":webApp:wasmJsBrowserDistribution" else "wasmJsBrowserDistribution";
+  webTask = ":webApp:wasmJsBrowserDistribution";
+  testTasks = ":core:jvmTest :sqlProbe:wasmJsBrowserDistribution";
+  recordingTasks = webTask + lib.optionalString (!reference) (" " + testTasks);
 in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
-  pname = if reference then "commonground-wasm-reference-npm" else "commonground-compose-catalogue";
+  pname = if reference then "commonground-wasm-reference-npm" else if conformance then "commonground-web-conformance" else "commonground-compose-catalogue";
   inherit src;
   nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ];
-  gradleBuildTask = task;
-  gradleUpdateTask = task;
+  passthru = { inherit npmCache; };
+  gradleBuildTask = if conformance then testTasks else webTask;
+  gradleUpdateTask = recordingTasks;
   gradleFlags = [
     "--stacktrace" "--no-configuration-cache" "--no-build-cache"
     "-Porg.gradle.java.installations.auto-download=false"
-    "-Dorg.gradle.java.home=${jdk}"
+    "-Porg.gradle.java.installations.auto-detect=false"
+    "-Porg.gradle.java.installations.paths=${jdk.home}"
     "-Pkotlin.js.nodeJsToolchainMode=preinstalled"
     "-Pkotlin.js.nodeJsToolchainPreinstalledExecutable=${nodejs}/bin/node"
   ] ++ lib.optional (!reference) "-Pcg.scope=web";
@@ -28,9 +37,7 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     python3 ${./wasm-reference/web-only.py}
   '' + ''
     cat ${./wasm-tools.gradle.kts} >> build.gradle.kts
-  '' + ''
     printf '\n%s\n' 'kotlin.js.yarn=false' >> gradle.properties
-  '' + ''
     mkdir -p kotlin-js-store/wasm
     cp ${npmLock} kotlin-js-store/wasm/package-lock.json
     chmod u+w kotlin-js-store/wasm/package-lock.json
@@ -57,12 +64,34 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   installPhase = ''
     runHook preInstall
     cmp kotlin-js-store/wasm/package-lock.json "${npmLock}"
-    test -s ${dist}/index.html
-    test -s ${dist}/${module}.mjs
-    test -s ${dist}/importmap-loader.js
-    find ${dist} -type f -name '*.wasm' -print -quit | grep -q .
     mkdir -p "$out"
-    cp -r ${dist}/. "$out/"
+    ${lib.optionalString (!conformance) ''
+      test -s ${dist}/index.html
+      test -s ${dist}/${module}.mjs
+      test -s ${dist}/importmap-loader.js
+      find ${dist} -type f -name '*.wasm' -print -quit | grep -q .
+      cp -r ${dist}/. "$out/"
+      test ! -e "$out/sql-probe"
+      test ! -e "$out/sqlprobe.mjs"
+    ''}
+    ${lib.optionalString conformance ''
+      python3 - <<'PY'
+import xml.etree.ElementTree as ET
+from pathlib import Path
+for name in ("commonground.catalogue.CatalogueModelTest", "commonground.model.ConnectedScenarioTest"):
+    suite = ET.parse(Path("core/build/test-results/jvmTest") / ("TEST-" + name + ".xml")).getroot()
+    assert int(suite.attrib["tests"]) == 4, (name, suite.attrib)
+    assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
+print("Actual CommonGround core: 8 tests executed, no failures/errors/skips")
+PY
+      test -s sqlProbe/build/dist/wasmJs/productionExecutable/sqlprobe.mjs
+      mkdir -p "$out/sql-probe"
+      cp -r sqlProbe/build/dist/wasmJs/productionExecutable/. "$out/sql-probe/"
+      printf '%s\n' '8 actual CommonGround core tests passed' > "$out/core-tests.txt"
+      python3 ${./prepare-sql-worker.py} ${sqlWorker} build/wasm/node_modules "$out/sql-probe"
+      cp ${./sql-worker-LICENSE.txt} "$out/sql-probe/LICENSE-sqldelight.txt"
+      printf '%s\n' 'SQLDelight 2.2.1 (Apache-2.0), commit fbfb075189298949e4e11a2559f272518903fe55; worker packaging adapted for local classic-script loading and relative Wasm URL.' > "$out/sql-probe/NOTICE-sqldelight.txt"
+    ''}
     runHook postInstall
   '';
-})
+} // lib.optionalAttrs (dependencyCache != null) { mitmCache = dependencyCache; })
