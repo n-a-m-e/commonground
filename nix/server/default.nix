@@ -34,7 +34,7 @@
 
     services.matrix-synapse = {
       enable = true;
-      enableRegistrationScript = false;
+      enableRegistrationScript = lib.mkDefault false;
       settings = {
         server_name = config.commonground.server.matrixServerName;
         database = {
