@@ -40,3 +40,7 @@ Run 48123733158 reached actual sandboxed Rust compilation using the upstream Car
 ## Native SQLite linker repair
 
 Run 48147574205 compiled torkmp and reached final linking. The actual linker command uses dynamic `-lsqlite3` and `-lzstd`; it failed only on missing SQLite. Add the pinned Nixpkgs SQLite library to buildInputs, consistent with the upstream Nixpkgs Arti package. Preserve Cargo.lock, the compiler, feature selection and the offline JNI install check. This is a Linux package with a Nix runtime closure, not a portable standalone library. JNI execution and independent reproducibility remain unverified until CI passes.
+
+## Successful native build and independent comparison
+
+Run 48151682649 passed actual locked/offline release compilation, linked SQLite/Zstandard, exported the expected JNI symbols, loaded libtorkmp.so using the Nix JDK and returned 32 bytes via JNI. Evidence artifact 16209583891 SHA256 65cec2717d1293fbd871d570dfb60f2c2702aee685b9abdbaa8008e17edf05d6. Next gate uses two separate hosted runners, the same pinned upstream tree and read-only caches, requiring actual local cargo build and JNI execution in each log. Compare upstream revision, Cargo.lock and flake.lock checksums, native library SHA256 and package NAR hashes; do not compare timestamped logs. The second nix build invocation retrieves the already realized output path, not a forced recompilation. No Rust/Gradle dependency changes, no production deployment, no live Tor networking, and no claim of independent equality until comparison passes.
