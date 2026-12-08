@@ -44,6 +44,28 @@ jobs:
           cp -r nix/reproducibility-reference/split-project/. "$RUNNER_TEMP/offline-project/"
           test ! -e "$RUNNER_TEMP/offline-project/.gradle"
           sha256sum flake.lock nix/reproducibility-reference/deps.json > "$RUNNER_TEMP/offline-evidence/inputs.txt"
+      - name: Verify package-derived developer environments
+        run: |
+          set -euo pipefail
+          ref="path:$PWD"
+          evidence="$RUNNER_TEMP/offline-evidence"
+          mkdir -p "$evidence"
+          # The maintenance shell must inherit the same five tools as the web package.
+          tools='for tool in gradle java python3 node wasm-opt; do command -v "$tool" || exit 1; done'
+          nix develop "$ref#web" --no-update-lock-file --command bash -c "$tools" > "$evidence/web-tool-paths.txt"
+          nix develop "$ref" --no-update-lock-file --command bash -c 'test -n "$WASM_TEMPLATE_SRC"; command -v git >/dev/null; '"$tools" > "$evidence/maintenance-tool-paths.txt"
+          cmp "$evidence/web-tool-paths.txt" "$evidence/maintenance-tool-paths.txt"
+          cat "$evidence/maintenance-tool-paths.txt"
+          # Direct nix develop exposes package tools and exported environment.
+          # Native build-hook functions are exercised separately by the offline test.
+          nix develop "$ref#split" --no-update-lock-file --command bash -c '
+            set -e
+            test -x "$JAVA_HOME/bin/java"
+            test -r "$FONTCONFIG_FILE"
+            test -d "$mitmCache"
+            gradle --version
+          ' 2>&1 | tee "$evidence/direct-develop.log"
+          git diff --exit-code -- flake.lock nix/reproducibility-reference/deps.json
       - name: Execute ordinary Gradle tasks with external networking disabled
         run: |
           set -euo pipefail

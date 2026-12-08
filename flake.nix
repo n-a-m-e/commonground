@@ -136,7 +136,8 @@
       '';
     };
     updateShell = pkgs.mkShell {
-      packages = [ gradle jdk pkgs.python312 nodejs binaryen pkgs.git pkgs.cacert ];
+      inputsFrom = [ composeCatalogue ];
+      packages = [ pkgs.git pkgs.cacert ];
       WASM_TEMPLATE_SRC = wasm-template.outPath;
     };
   in {
