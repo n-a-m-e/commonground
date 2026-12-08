@@ -4,7 +4,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "commonground-server";
   version = "0.1.0";
   inherit src;
-  sourceRoot = "source/server";
+  # Unpack the whole workspace writable, then enter the server build.
+  sourceRoot = "source";
+  postPatch = ''
+    cd server
+  '';
   nativeBuildInputs = [ gradle jdk python3 makeWrapper ];
   JAVA_HOME = jdk.home;
   # Initial candidate copied from the verified split reference; verify against
