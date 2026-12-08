@@ -1,0 +1,95 @@
+name: CommonGround independent application conformance
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/application-conformance.yml'
+      - 'nix/application-conformance.sh'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [web, web-conformance, backend]
+        builder: [a, b]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+        with:
+          cache: read-only
+      - name: Rebuild actual application from locked inputs
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: bash nix/application-conformance.sh build "$PACKAGE" "$RUNNER_TEMP/evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: ${{ matrix.package }}-builder-${{ matrix.builder }}
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: error
+  compare:
+    needs: build
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [web, web-conformance, backend]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ matrix.package }}-builder-a
+          path: evidence/builder-a
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: ${{ matrix.package }}-builder-b
+          path: evidence/builder-b
+      - name: Rehash actual independent artifacts
+        env:
+          PACKAGE: ${{ matrix.package }}
+        run: bash nix/application-conformance.sh compare "$PACKAGE" evidence
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.package }}-verification
+          path: evidence/receipt.json
+          if-no-files-found: error
+  negative:
+    needs: compare
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [missing, tampered]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+        with:
+          cache: read-only
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: backend-verification
+          path: receipt
+      - name: Require real backend dependency rejection
+        env:
+          TEST_CASE: ${{ matrix.case }}
+        run: bash nix/application-conformance.sh negative "$TEST_CASE" "$RUNNER_TEMP/evidence" receipt/receipt.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: backend-negative-${{ matrix.case }}
+          path: ${{ runner.temp }}/evidence/
+          if-no-files-found: error

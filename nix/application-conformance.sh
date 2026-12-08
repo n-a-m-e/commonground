@@ -1,0 +1,119 @@
+#!/usr/bin/env bash
+# Independent rebuilds of the actual application; no lock recording or release approval.
+set -euo pipefail
+mode="$1"
+target="$2"
+evidence="$(realpath -m "$3")"
+mkdir -p "$evidence"
+cd "$(git rev-parse --show-toplevel)"
+hash_inputs() {
+  sha256sum flake.lock gradle/libs.versions.toml nix/server/backend-deps.json \
+    nix/compose-catalogue/deps.json nix/compose-catalogue/npm/package-lock.json \
+    nix/compose-catalogue/npm/cache.hash
+}
+build() {
+  nix build "$@" --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs --no-link
+}
+case "$mode" in
+  build)
+    case "$target" in web|web-conformance|backend) ;; *) exit 2;; esac
+    hash_inputs > "$evidence/inputs.txt"
+    git rev-parse HEAD > "$evidence/commit.txt"
+    build ".#$target.mitmCache"
+    if [[ "$target" != backend ]]; then build ".#$target.npmCache"; fi
+    build ".#$target" 2>&1 | tee "$evidence/initial.log"
+    # Nix --rebuild checks a new local build against the previous result;
+    # it must not merely substitute a verified output.
+    build ".#$target" --rebuild 2>&1 | tee "$evidence/rebuild.log"
+    case "$target" in
+      web) task=':webApp:compileKotlinWasmJs';;
+      web-conformance) task=':sqlProbe:compileKotlinWasmJs';;
+      backend) task=':server:compileKotlin';;
+    esac
+    grep -F "> Task $task" "$evidence/rebuild.log" | grep -vE 'UP-TO-DATE|SKIPPED|FROM-CACHE|NO-SOURCE'
+    out=$(nix build ".#$target" --no-link --no-update-lock-file --print-out-paths)
+    nix hash path --type sha256 "$out" > "$evidence/nar-hash.txt"
+    (cd "$out"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$evidence/files.txt"
+    tar -C "$out" -cf "$evidence/output.tar" .
+    sha256sum -c "$evidence/inputs.txt"
+    git diff --exit-code HEAD
+    ;;
+  compare)
+    case "$target" in web|web-conformance|backend) ;; *) exit 2;; esac
+    for builder in a b; do
+      d="$evidence/builder-$builder"
+      test "$(cat "$d/commit.txt")" = "$(git rev-parse HEAD)"
+      hash_inputs | cmp - "$d/inputs.txt"
+      mkdir "$d/output"
+      python3 - "$d" <<'PY'
+import pathlib, sys, tarfile
+p=pathlib.Path(sys.argv[1])
+with tarfile.open(p/"output.tar") as a:
+    a.extractall(p/"output", filter="data")
+PY
+      nix hash path --type sha256 "$d/output" | cmp - "$d/nar-hash.txt"
+      (cd "$d/output"; sha256sum -c ../files.txt)
+      (cd "$d/output"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) | cmp - "$d/files.txt"
+    done
+    cmp "$evidence/builder-a/nar-hash.txt" "$evidence/builder-b/nar-hash.txt"
+    cmp "$evidence/builder-a/files.txt" "$evidence/builder-b/files.txt"
+    python3 - "$target" "$evidence" <<'PY'
+import json, os, pathlib, subprocess, sys
+target, directory = sys.argv[1:]
+p=pathlib.Path(directory)
+(p/"receipt.json").write_text(json.dumps({
+    "package": target, "commit": subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
+    "run": os.environ["GITHUB_RUN_ID"], "nar_hash": (p/"builder-a/nar-hash.txt").read_text().strip(),
+    "inputs": (p/"builder-a/inputs.txt").read_text().splitlines(),
+    "result": "pass", "release_authorized": False
+},indent=2)+"\n")
+PY
+    ;;
+  negative)
+    case "$target" in missing|tampered) ;; *) exit 2;; esac
+    receipt="$4"
+    hash_inputs > "$evidence/inputs.txt"
+    python3 - "$receipt" "$evidence/inputs.txt" <<'PY'
+import json, os, pathlib, subprocess, sys
+d=json.load(open(sys.argv[1]))
+assert d["package"]=="backend" and d["result"]=="pass" and not d["release_authorized"]
+assert d["run"]==os.environ["GITHUB_RUN_ID"]
+assert d["commit"]==subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+assert d["inputs"]==pathlib.Path(sys.argv[2]).read_text().splitlines()
+PY
+    build .#backend
+    out=$(nix build .#backend --no-link --no-update-lock-file --print-out-paths)
+    test "$(nix hash path --type sha256 "$out")" = "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["nar_hash"])' "$receipt")"
+    cp nix/server/backend-deps.json "$evidence/original.json"
+    python3 - "$target" "$evidence" <<'PY'
+import json, pathlib, sys, tomllib
+case, directory=sys.argv[1:]
+p=pathlib.Path("nix/server/backend-deps.json")
+d=json.loads(p.read_text())
+v=tomllib.loads(pathlib.Path("gradle/libs.versions.toml").read_text())["versions"]["ktor"]
+entry=d["https://repo.maven.apache.org/maven2"][f"io/ktor#ktor-server-netty-jvm/{v}"]
+pathlib.Path(directory,"original-hash.txt").write_text(entry["jar"]+"\n")
+pathlib.Path(directory,"diagnostic.txt").write_text(f"ktor-server-netty-jvm-{v}\n")
+if case=="missing":
+    del entry["jar"]
+else:
+    entry["jar"]="sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+p.write_text(json.dumps(d,indent=1)+"\n")
+PY
+    cp nix/server/backend-deps.json "$evidence/altered.json"
+    if build "path:$PWD#backend" > "$evidence/negative.log" 2>&1; then
+      echo 'Invalid dependency lock built successfully' >&2; exit 1
+    fi
+    diagnostic=$(cat "$evidence/diagnostic.txt")
+    if [[ "$target" == tampered ]]; then
+      grep -Ei 'hash mismatch in fixed-output derivation' "$evidence/negative.log" | grep -F "$diagnostic"
+      grep -F 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=' "$evidence/negative.log"
+      grep -E 'got:' "$evidence/negative.log" | grep -F "$(cat "$evidence/original-hash.txt")"
+    else
+      grep -F "$diagnostic" "$evidence/negative.log"
+      grep -Ei 'could not (find|resolve|download)|404|not found' "$evidence/negative.log"
+      if grep -Eq 'error: cannot download .* from any mirror' "$evidence/negative.log"; then exit 1; fi
+    fi
+    ;;
+  *) exit 2;;
+esac
