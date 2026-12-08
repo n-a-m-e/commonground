@@ -21,13 +21,15 @@
         src = fixture-source.outPath + "/tests/fixtures/kotlin-app";
       };
       ktor = import ./ktor-reference.nix { inherit reference; };
+      compose = pkgs.callPackage ./compose-reference.nix { inherit ktor; };
     in {
       packages.${system} = {
         default = reference;
-        inherit reference ktor;
+        inherit reference ktor compose;
         update-deps = reference.mitmCache.updateScript;
         update-ktor-deps = ktor.mitmCache.updateScript;
+        update-compose-deps = compose.mitmCache.updateScript;
       };
-      checks.${system} = { inherit reference ktor; };
+      checks.${system} = { inherit reference ktor compose; };
     };
 }
