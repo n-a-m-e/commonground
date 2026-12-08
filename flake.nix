@@ -24,6 +24,17 @@
     wasmReference = pkgs.callPackage ./nix/wasm-reference/package.nix {
       src = wasm-template.outPath;
     };
+    backendSource = pkgs.lib.fileset.toSource {
+      root = ./.;
+      fileset = pkgs.lib.fileset.unions [
+        ./server
+        ./core
+        ./gradle/libs.versions.toml
+      ];
+    };
+    backend = pkgs.callPackage ./nix/server/backend-package.nix {
+      src = backendSource;
+    };
     # Only the files used by a component affect its Nix store path.
     catalogueFiles = pkgs.lib.fileset.unions [
       ./catalogue
@@ -138,6 +149,8 @@
   in {
     packages.${system} = {
       default = site;
+      inherit backend;
+      backend-deps-update = backend.mitmCache.updateScript;
       # Explicit VM target: separate from static Pages checks.
       server-integration = pkgs.testers.runNixOSTest (import ./nix/server/tests/integration.nix);
       inherit site documentation;
