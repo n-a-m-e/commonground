@@ -2,7 +2,7 @@
 # Network-enabled maintenance. Invoke via nix run .#update-locks.
 set -euo pipefail
 usage() {
-  echo "Usage: nix run .#update-locks -- [all|web|reference] [--gradle-only]"
+  echo "Usage: nix run .#update-locks -- [all|web|backend|reference] [--gradle-only]"
   echo "       nix run .#update-locks -- --check-source"
   echo "Change explicit upstream pins in flake.nix and run nix flake lock before refreshing dependency locks."
 }
@@ -11,7 +11,7 @@ gradle_only=false
 check_only=false
 for arg in "$@"; do
     case "$arg" in
-        all|web|reference) target="$arg" ;;
+        all|web|backend|reference) target="$arg" ;;
         --gradle-only) gradle_only=true ;;
         --check-source) check_only=true ;;
         -h|--help) usage; exit 0 ;;
@@ -25,7 +25,7 @@ cd "$repo"
 # Nix Git flakes include tracked working-tree files, not untracked files.
 # Fail explicitly instead of silently omitting new dependency inputs.
 paths=(src gradle build.gradle.kts settings.gradle.kts gradle.properties)
-if [[ "$target" != reference || "$check_only" == true ]]; then
+if [[ "$target" == all || "$target" == web || "$check_only" == true ]]; then
     untracked="$(git ls-files --others --exclude-standard -- "${paths[@]}")"
     if [[ -n "$untracked" ]]; then
         printf 'Untracked build inputs; add them to Git (git add -N is sufficient) before recording:\n%s\n' "$untracked" >&2
@@ -44,13 +44,33 @@ if [[ "$target" != reference || "$check_only" == true ]]; then
     done < <(git ls-files -z -- "${paths[@]}")
     echo "Nix web source matches the tracked working tree."
 fi
+if [[ "$target" == all || "$target" == backend || "$check_only" == true ]]; then
+    : "${CG_BACKEND_SRC:?Run through nix run .#update-locks}"
+    backend_paths=(server core gradle/libs.versions.toml settings.gradle.kts backend.gradle.kts gradle.properties)
+    untracked="$(git ls-files --others --exclude-standard -- "${backend_paths[@]}")"
+    if [[ -n "$untracked" ]]; then
+        printf 'Untracked build inputs; add them to Git before recording:\n%s\n' "$untracked" >&2
+        exit 1
+    fi
+    while IFS= read -r -d '' file; do
+        if [[ -e "$file" || -L "$file" ]]; then
+            cmp -- "$file" "$CG_BACKEND_SRC/$file" || {
+                echo "Nix backend source snapshot differs from working tree: $file" >&2
+                exit 1
+            }
+        elif [[ -e "$CG_BACKEND_SRC/$file" || -L "$CG_BACKEND_SRC/$file" ]]; then
+            echo "Nix backend source snapshot contains deleted file: $file" >&2
+            exit 1
+        fi
+    done < <(git ls-files -z -- "${backend_paths[@]}")
+fi
 if [[ "$check_only" == true ]]; then exit 0; fi
 # Immutable upstream revisions are intentionally not advanced automatically.
 # A changed pin must already have a matching flake.lock.
 nix flake check --no-build --no-update-lock-file
 targets=()
 case "$target" in
-    all) targets=(reference web) ;;
+    all) targets=(reference web backend) ;;
     *) targets=("$target") ;;
 esac
 work="$(mktemp -d)"
@@ -59,18 +79,21 @@ for kind in "${targets[@]}"; do
     if [[ "$kind" == reference ]]; then
         dir=nix/wasm-reference
         attr=wasm-reference-deps-update
+    elif [[ "$kind" == backend ]]; then
+        dir=nix/server
+        attr=backend-deps-update
     else
         dir=nix/compose-catalogue
         attr=gradle-deps-update
     fi
-    if [[ "$gradle_only" == false ]]; then
+    if [[ "$gradle_only" == false && "$kind" != backend ]]; then
         bash "$CG_NPM_UPDATER" "$kind"
     fi
     nix build ".#$attr" --no-update-lock-file --out-link "$work/updater"
     # Use the native recorder's default isolation locally. Hosted CI may
     # explicitly set USE_BWRAP=0 when its unprivileged namespaces are restricted.
     "$work/updater"
-    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert any(not k.startswith("!") for k in d); assert not any(x in json.dumps(d) for x in ("registry.yarnpkg.com","registry.npmjs.org","nodejs.org/dist")), "Unexpected tool/registry download in Maven lock"' "$dir/deps.json"
+    python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert any(not k.startswith("!") for k in d); assert not any(x in json.dumps(d) for x in ("registry.yarnpkg.com","registry.npmjs.org","nodejs.org/dist")), "Unexpected tool/registry download in Maven lock"' "$(if [[ "$kind" == backend ]]; then echo "$dir/backend-deps.json"; else echo "$dir/deps.json"; fi)"
 done
 echo "Review the proposed lock changes before committing:"
-git diff HEAD -- flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm
+git diff HEAD -- nix/server/backend-deps.json flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm

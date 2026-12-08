@@ -137,6 +137,7 @@
         gradle jdk nodejs binaryen pkgs.python312 pkgs.prefetch-npm-deps ];
       text = ''
         export CG_WEB_SRC="${webSource}"
+        export CG_BACKEND_SRC="${backendSource}"
         export WASM_TEMPLATE_SRC="${wasm-template.outPath}"
         export CG_REFERENCE_PATCH="${./nix/wasm-reference/web-only.py}"
         export CG_WASM_TOOLS="${./nix/wasm-tools.gradle.kts}"

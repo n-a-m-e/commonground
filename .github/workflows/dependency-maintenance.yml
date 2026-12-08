@@ -5,7 +5,7 @@ on:
       target:
         description: Dependency target
         type: choice
-        options: [all, web, reference]
+        options: [all, web, backend, reference]
         default: all
       gradle_only:
         description: Refresh only Maven dependency recording
@@ -73,10 +73,11 @@ jobs:
           args=("$TARGET")
           if [[ "$GRADLE_ONLY" == true ]]; then args+=(--gradle-only); fi
           nix run .#update-locks --no-update-lock-file -- "${args[@]}"
-          git diff HEAD -- flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm > dependency-locks.patch
+          git diff HEAD -- nix/server/backend-deps.json flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm > dependency-locks.patch
       - name: Validate candidate locks in native sandbox
         run: |
           nix flake check --no-update-lock-file --option sandbox true --print-build-logs
+          nix build .#backend --no-update-lock-file --option sandbox true --print-build-logs
           nix run .#review-dates --no-update-lock-file
           nix build .#site --no-update-lock-file --out-link result-site
           nix run .#browser-smoke --no-update-lock-file -- result-site
@@ -89,6 +90,7 @@ jobs:
             candidate-base.txt
             dependency-locks.patch
             flake.lock
+            nix/server/backend-deps.json
             nix/wasm-reference/deps.json
             nix/wasm-reference/npm/package-lock.json
             nix/wasm-reference/npm/cache.hash
