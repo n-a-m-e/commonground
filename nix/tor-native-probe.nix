@@ -14,9 +14,9 @@ in pkgs.rustPlatform.buildRustPackage {
   buildFeatures = [ "jni" ];
   cargoBuildFlags = [ "--locked" "--lib" ];
   nativeBuildInputs = with pkgs; [ pkg-config cmake perl jdk binutils ];
-  # Arti compression enables zstd-sys/pkg-config; use the same pinned native
-  # dependency as nixpkgs' Arti package. SQLite is bundled, TLS is rustls.
-  buildInputs = [ pkgs.zstd ];
+  # Match Nixpkgs' native libraries required by the observed linker flags.
+  # Nix's build environment links SQLite dynamically despite the upstream feature.
+  buildInputs = [ pkgs.zstd pkgs.sqlite ];
   # Upstream integration tests can require live Tor. This gate is offline JNI only.
   doCheck = false;
   installPhase = ''

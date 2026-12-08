@@ -36,3 +36,7 @@ Do not change existing conformance gates or authorize deployment.
 ## First native build failure and repair (2026-12-09)
 
 Run 48123733158 reached actual sandboxed Rust compilation using the upstream Cargo.lock. It failed at zstd-sys 2.1.2+zstd.1.5.7 because libzstd was missing from pkg-config. Inspected pinned Nixpkgs Arti packaging (pkgs/by-name/ar/arti/package.nix at 300bae71132bafa9129482de1f63f66e7dd22543): it supplies zstd as a normal build input. Use pinned pkgs.zstd (1.5.7) here, with no new crate version or toolchain. Do not copy unrelated OpenSSL/SQLite dependencies: tor-kmp explicitly uses rustls and static SQLite. Require Cargo --locked in addition to native offline build hook. Rerun only this isolated Tor workflow. No Kotlin wrapper, network connectivity or independent artifact equality established yet. No application or flake lock change.
+
+## Native SQLite linker repair
+
+Run 48147574205 compiled torkmp and reached final linking. The actual linker command uses dynamic `-lsqlite3` and `-lzstd`; it failed only on missing SQLite. Add the pinned Nixpkgs SQLite library to buildInputs, consistent with the upstream Nixpkgs Arti package. Preserve Cargo.lock, the compiler, feature selection and the offline JNI install check. This is a Linux package with a Nix runtime closure, not a portable standalone library. JNI execution and independent reproducibility remain unverified until CI passes.
