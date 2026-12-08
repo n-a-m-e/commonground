@@ -1,7 +1,7 @@
 # CommonGround development instructions
 
 - YouTrack COM is the source of truth for requirements and decisions. Reference COM issue IDs in branch names, commits and pull requests.
-- COM-75 is the exclusive current development priority: documentation architecture, catalogue content, validation and static publication only. Pause new application and mockup functionality until the owner reviews and approves completion. COM-67 still gates the real backend and paid runtime.
+- Owner direction 2026-12-09 (COM-67, COM-63): begin disposable server development with native NixOS VM integration tests. Keep COM-75 catalogue maintenance and review requirements; no paid runtime, production deployment, real user data or real-child pilots are authorised. Backend changes require a review branch and PR; do not treat infrastructure test success as product safety or release approval.
 - Keep Compose UI reusable in commonMain. Prefer state inputs and event callbacks, and keep fictional preview data separate. Keep standard Compose @Preview functions for IDE use; register existing previews in the ordinary Compose demonstration catalogue. Artboard is no longer a build requirement.
 - Nix is the sole build definition. GitHub Actions executes Nix build targets and publishes verified outputs; network-enabled lock updates are separate from compilation. Do not assume a local Android SDK or Xcode is available. No additional paid infrastructure or design tools without approval.
 - All preview data must be fictional. Never commit secrets, personal information, private research or real child data. Simulated permission states are not security enforcement.
@@ -23,3 +23,5 @@
 - Sphinx-Needs is the sole record parser and schema validator. The remaining check_structure.py checks source-directory coverage, actual calendar dates, nonempty titles and dependency cycles using Sphinx's exported docname. Keep native negative fixtures and residual structure tests as independently cached flake checks.
 
 - Use `nix run .#update-locks -- [all|web|reference] [--gradle-only]` for dependency maintenance. The updater uses the same Nix-filtered tracked working tree as compilation; add new build inputs to Git before recording. Advance immutable input revisions deliberately in flake.nix and reconcile with `nix flake lock` before recording. Production CI must never regenerate locks. Separate manual maintenance CI validates candidate locks and uploads a review artifact; no write token or deployment. Review and commit or submit a PR explicitly.
+
+- Keep server integration tests on a dedicated CI workflow with native NixOS VM tests and pinned root flake inputs. Static Pages checks remain independent of VM execution. Reuse the same server module on future VPS hosts; keep host identity, disks, ingress and runtime secrets outside shared service definitions. Never expose raw Synapse or PostgreSQL publicly; the CommonGround authorisation gateway is required before external access.

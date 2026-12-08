@@ -1,0 +1,44 @@
+name: CommonGround server integration
+on:
+  pull_request:
+    paths:
+      - 'nix/server/**'
+      - 'flake.nix'
+      - 'flake.lock'
+      - '.github/workflows/server-integration.yml'
+  push:
+    branches: [main, COM-63-server-foundation]
+    paths:
+      - 'nix/server/**'
+      - 'flake.nix'
+      - 'flake.lock'
+      - '.github/workflows/server-integration.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  nixos-vm:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Require hardware virtualisation
+        run: |
+          test -c /dev/kvm
+          sudo chmod a+rw /dev/kvm
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+        with:
+          extra_nix_config: |
+            system-features = nixos-test benchmark big-parallel kvm
+      - name: Boot and test disposable NixOS server
+        run: |
+          nix build .#server-integration --no-update-lock-file --option sandbox true --print-build-logs --out-link result-server
+          git diff --exit-code HEAD
+      - name: Upload test output
+        uses: actions/upload-artifact@v4
+        with:
+          name: server-integration-output
+          path: result-server/
+          if-no-files-found: error
