@@ -89,7 +89,7 @@ fun PlatformFeaturesScreen(
                         HorizontalDivider()
                         Text("Technical approach", style = MaterialTheme.typography.titleSmall)
                         Text(feature.approach.ifBlank { "Not yet documented." })
-                        RelatedRecords("Contributes to", feature.goals, snapshot) { goal = it }
+                        RelatedRecords("Contributes to", feature.goals, snapshot) { model.filter(CatalogueFilterField.Goal, it) }
                         RelatedRecords("Shared components", feature.uses, snapshot) { model.showDetail(it) }
                         RelatedRecords("Dependencies", feature.dependsOn, snapshot) { model.showDetail(it) }
                         RelatedRecords("Requirements", feature.requires, snapshot) { model.showDetail(it) }
