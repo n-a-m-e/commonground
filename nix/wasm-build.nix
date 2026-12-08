@@ -1,5 +1,5 @@
 # Native Nixpkgs Gradle and NPM dependency caches for both Kotlin/Wasm builds.
-{ lib, stdenvNoCC, fetchNpmDeps, gradle, jdk, python312, nodejs,
+{ lib, stdenvNoCC, fetchNpmDeps, fetchurl, gradle, jdk, python312, nodejs,
   binaryen, callPackage, src, lockDir, reference ? false }:
 let
   wasmConfig = callPackage ./wasm-config.nix { inherit nodejs binaryen; };
@@ -10,6 +10,12 @@ let
     src = npmDir;
     hash = lib.removeSuffix "\n" (builtins.readFile (npmDir + "/cache.hash"));
     fetcherVersion = 1;
+  };
+  # Exact SQLDelight 2.2.1 source, verified against upstream Git blob
+  # 6c7465f3046479d18da3bc60eac002dd719bfe90. Its npm package has no module/main/index.
+  sqlWorker = fetchurl {
+    url = "https://raw.githubusercontent.com/sqldelight/sqldelight/fbfb075189298949e4e11a2559f272518903fe55/drivers/web-worker-driver/sqljs/sqljs.worker.js";
+    hash = "sha256-F8Ucdb6z3x8JXaaLyDajMShybNqgjglpc8ScyYH1fhc=";
   };
   dist = "webApp/build/dist/wasmJs/productionExecutable";
   module = if reference then "reference" else "commonground";
@@ -74,9 +80,11 @@ print("Actual CommonGround core: 8 tests executed, no failures/errors/skips")
 PY
       mkdir -p "$out/sql-probe"
       cp -r sqlProbe/build/dist/wasmJs/productionExecutable/. "$out/sql-probe/"
-      # Use the exact npm-locked upstream worker protocol and SQL.js binary.
+      # Use the exact upstream worker protocol and npm-locked SQL.js binary.
       # Classic worker needs explicit local loading, not a document import map.
-      python3 ${./prepare-sql-worker.py} build/wasm/node_modules "$out/sql-probe"
+      python3 ${./prepare-sql-worker.py} ${sqlWorker} build/wasm/node_modules "$out/sql-probe"
+      cp ${./sql-worker-LICENSE.txt} "$out/sql-probe/LICENSE-sqldelight.txt"
+      printf '%s\n' 'SQLDelight 2.2.1 (Apache-2.0), commit fbfb075189298949e4e11a2559f272518903fe55; worker packaging adapted for local classic-script loading and relative Wasm URL.' > "$out/sql-probe/NOTICE-sqldelight.txt"
     ''}
     runHook postInstall
   '';

@@ -23,8 +23,9 @@ kotlin {
         }
         wasmJsMain.dependencies {
             implementation(libs.sqldelight.web.worker.driver)
-            implementation(npm("@cashapp/sqldelight-sqljs-worker", libs.versions.sqldelight.get()))
-            implementation(npm("sql.js", libs.versions.sqlJs.get()))
+            // The worker is a classic script asset, not an importable JS module.
+            // Nix fetches its exact pinned upstream source separately.
+            npm("sql.js", libs.versions.sqlJs.get())
         }
     }
 }

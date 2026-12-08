@@ -3,8 +3,7 @@ import sys
 from pathlib import Path
 from shutil import copyfile
 
-modules, out = map(Path, sys.argv[1:])
-worker = modules / "@cashapp/sqldelight-sqljs-worker/sqljs.worker.js"
+worker, modules, out = map(Path, sys.argv[1:])
 text = worker.read_text()
 for old, new in (
     ('import initSqlJs from "sql.js";', 'importScripts("./sql-wasm.js");'),
