@@ -25,7 +25,7 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
     "-Dorg.gradle.java.home=${jdk}"
     "-Pkotlin.js.nodeJsToolchainMode=preinstalled"
     "-Pkotlin.js.nodeJsToolchainPreinstalledExecutable=${nodejs}/bin/node"
-  ];
+  ] ++ lib.optional (!reference) "-Pcg.scope=web";
   postPatch = lib.optionalString reference ''
     python3 ${./wasm-reference/web-only.py}
   '' + ''

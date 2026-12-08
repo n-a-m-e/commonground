@@ -1,6 +1,5 @@
 plugins {
-    alias(libs.plugins.kotlinJvm)
-    alias(libs.plugins.kotlinMultiplatform) apply false
+    id("org.jetbrains.kotlin.jvm")
     application
 }
 
@@ -16,5 +15,8 @@ dependencies {
     testRuntimeOnly(libs.junit.launcher)
 }
 
-application { mainClass = "commonground.server.MainKt" }
+application {
+    mainClass = "commonground.server.MainKt"
+    applicationName = "commonground-server"
+}
 tasks.test { useJUnitPlatform() }

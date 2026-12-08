@@ -30,7 +30,9 @@ export CG_NODE="$(command -v node)" CG_BINARYEN="$(command -v wasm-opt)"
 export npm_config_cache="$work/npm-cache"
 export npm_config_audit=false npm_config_fund=false npm_config_ignore_scripts=true npm_config_update_notifier=false
 unset CG_OFFLINE_NPM
-gradle --no-daemon --no-configuration-cache --stacktrace :kotlinWasmStorePackageLock
+scope_args=()
+if [[ "$kind" == web ]]; then scope_args+=(-Pcg.scope=web); fi
+gradle --no-daemon --no-configuration-cache --stacktrace "${scope_args[@]}" :kotlinWasmStorePackageLock
 test -s kotlin-js-store/wasm/package-lock.json
 NPM_FETCHER_VERSION=1 prefetch-npm-deps kotlin-js-store/wasm/package-lock.json | tee "$work/prefetch.log"
 grep -E '^sha256-[A-Za-z0-9+/]{43}=$' "$work/prefetch.log" | tail -1 > "$work/cache.hash"

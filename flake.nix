@@ -30,6 +30,9 @@
         ./server
         ./core
         ./gradle/libs.versions.toml
+        ./settings.gradle.kts
+        ./backend.gradle.kts
+        ./gradle.properties
       ];
     };
     backend = pkgs.callPackage ./nix/server/backend-package.nix {
