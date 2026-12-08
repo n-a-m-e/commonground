@@ -10,6 +10,18 @@ Routine production verification must consume committed reviewed locks, never reg
 
 ## Developer environments
 
-Use native `nix develop .#split` for the experimental JVM package or `nix develop .#web` for the catalogue package. The root default maintenance shell inherits the web package's build inputs using Nixpkgs `inputsFrom` and adds only Git, certificates and the existing template-source environment variable. Use `nix run .#update-locks` for catalogue/reference maintenance; `nix run .#update-split-deps` for explicit experimental recording. Direct `nix develop --command` exposes the toolchain; it does not automatically execute all build hooks or enforce network isolation. The existing offline check uses `nix print-dev-env` and explicitly activates the native Nixpkgs hooks inside a network namespace. Direct-shell parity passed in run 48026212526; all five tool paths matched and direct #split environment checks succeeded.
+Use native `nix develop .#split` for the experimental JVM package or `nix develop .#web` for the catalogue package. The root default maintenance shell inherits the web package's build inputs using Nixpkgs `inputsFrom` and adds only Git, certificates and the existing template-source environment variable. Use `nix run .#update-locks -- web`, `-- reference`, or `-- split` for explicit maintenance. `all` retains its existing meaning of both Wasm targets. The low-level native updater outputs remain available but are not separate normal maintenance procedures. Direct `nix develop --command` exposes the toolchain; it does not automatically execute all build hooks or enforce network isolation. The existing offline check uses `nix print-dev-env` and explicitly activates the native Nixpkgs hooks inside a network namespace. Direct-shell parity passed in run 48026212526; all five tool paths matched and direct #split environment checks succeeded.
 
 Shared native lock validation and verification live in `nix/check-locks.py`, `nix/verify-outputs.py` and `nix/verify-receipt.py`, outside the synthetic fixture. The Wasm package definitions directly call one `nix/wasm-build.nix` with a target lock directory. Manual Wasm maintenance now independently records on two runners and compares candidate bytes; `require_unchanged` additionally demands equality with the committed inputs. No candidate is adopted automatically.
+
+## Local verification
+
+From the repository root, use the same commands as the CI jobs, for example:
+
+```sh
+nix run .#verify-build -- prepare web /tmp/cg-prepare
+nix run .#verify-build -- build web /tmp/cg-builder-a
+nix run .#verify-build -- compare web /tmp/cg-pair RUN_ID COMMIT /tmp/cg-receipt
+```
+
+For comparison, put the evidence from two separately executed builders in `/tmp/cg-pair/builder-a` and `builder-b`. Use a fresh evidence directory. The run/commit identify the experiment, not signed attestations. Two local executions on one machine do not establish independent-builder conformance. Keep the native sandbox enabled. `split` and `wasm-reference` use the same commands. GitHub Actions only schedules, configures cache policy and transports evidence; its jobs call the same scripts. README-only pushes need not repeat all builds. Full independent and negative gates remain on relevant experimental pushes.

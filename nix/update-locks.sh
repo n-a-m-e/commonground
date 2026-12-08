@@ -2,7 +2,8 @@
 # Network-enabled maintenance. Invoke via nix run .#update-locks.
 set -euo pipefail
 usage() {
-  echo "Usage: nix run .#update-locks -- [all|web|reference] [--gradle-only]"
+  echo "Usage: nix run .#update-locks -- [all|web|reference|split] [--gradle-only]"
+  echo "       all = both Wasm targets; split = JVM reference (Maven only)"
   echo "       nix run .#update-locks -- --check-source"
   echo "Change explicit upstream pins in flake.nix and run nix flake lock before refreshing dependency locks."
 }
@@ -11,7 +12,7 @@ gradle_only=false
 check_only=false
 for arg in "$@"; do
     case "$arg" in
-        all|web|reference) target="$arg" ;;
+        all|web|reference|split) target="$arg" ;;
         --gradle-only) gradle_only=true ;;
         --check-source) check_only=true ;;
         -h|--help) usage; exit 0 ;;
@@ -25,7 +26,7 @@ cd "$repo"
 # Nix Git flakes include tracked working-tree files, not untracked files.
 # Fail explicitly instead of silently omitting new dependency inputs.
 paths=(src gradle build.gradle.kts settings.gradle.kts gradle.properties)
-if [[ "$target" != reference || "$check_only" == true ]]; then
+if [[ "$target" == all || "$target" == web || "$check_only" == true ]]; then
     untracked="$(git ls-files --others --exclude-standard -- "${paths[@]}")"
     if [[ -n "$untracked" ]]; then
         printf 'Untracked build inputs; add them to Git (git add -N is sufficient) before recording:\n%s\n' "$untracked" >&2
@@ -56,7 +57,15 @@ esac
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 for kind in "${targets[@]}"; do
-    if [[ "$kind" == reference ]]; then
+    if [[ "$kind" == split ]]; then
+        # Preserve the native updater's verified path-flake/lazy-source preparation.
+        git ls-files --error-unmatch flake.lock nix/reproducibility-reference/deps.json
+        nix flake archive --no-update-lock-file "path:$PWD"
+        nix build "path:$PWD#update-split-deps" --no-update-lock-file --out-link "$work/updater"
+        "$work/updater"
+        python3 "${CG_LOCK_CHECK:?Missing shared lock validation}" nix/reproducibility-reference/deps.json
+        continue
+    elif [[ "$kind" == reference ]]; then
         dir=nix/wasm-reference
         attr=wasm-reference-deps-update
     else
@@ -73,4 +82,4 @@ for kind in "${targets[@]}"; do
     python3 "${CG_LOCK_CHECK:?Missing shared lock validation}" "$dir/deps.json" --npm-dir "$dir/npm"
 done
 echo "Review the proposed lock changes before committing:"
-git diff HEAD -- flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm
+git diff HEAD -- flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm nix/reproducibility-reference/deps.json

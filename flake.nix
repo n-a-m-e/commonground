@@ -142,6 +142,14 @@
         exec bash ${./nix/update-locks.sh} "$@"
       '';
     };
+    verifyBuild = pkgs.writeShellApplication {
+      name = "verify-build";
+      runtimeInputs = [ pkgs.nix pkgs.git pkgs.coreutils pkgs.findutils pkgs.gnugrep pkgs.gnutar pkgs.python312 ];
+      text = ''
+        cd "$(git rev-parse --show-toplevel)"
+        exec bash nix/verify-build.sh "$@"
+      '';
+    };
     updateShell = pkgs.mkShell {
       inputsFrom = [ composeCatalogue ];
       packages = [ pkgs.git pkgs.cacert ];
@@ -157,6 +165,7 @@
       browser-smoke = browserSmoke;
       review-dates = reviewDates;
       update-locks = updateLocks;
+      verify-build = verifyBuild;
       inherit (pkgs) prefetch-npm-deps;
       compose-catalogue = composeCatalogue;
       wasm-reference = wasmReference;

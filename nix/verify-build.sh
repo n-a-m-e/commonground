@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+# Native package verification shared by local developers and CI workers.
+# Use separate clean builders for independent evidence; local rebuild alone is not independence.
+set -euo pipefail
+mode="${1:?Specify prepare, build or compare}"
+PACKAGE="${2:?Specify split, web or wasm-reference}"
+evidence="$(realpath -m "${3:?Specify evidence directory}")"
+shift 3
+case "$PACKAGE" in split|web|wasm-reference) ;; *) exit 2 ;; esac
+cd "$(git rev-parse --show-toplevel)"
+mkdir -p "$evidence"
+case "$mode" in
+prepare)
+case "$PACKAGE" in
+  split) lock=nix/reproducibility-reference/deps.json ;;
+  web) lock=nix/compose-catalogue/deps.json ;;
+  wasm-reference) lock=nix/wasm-reference/deps.json ;;
+  *) exit 2 ;;
+esac
+git ls-files --error-unmatch flake.lock gradle/libs.versions.toml "$lock"
+python3 nix/check-locks.py "$lock"
+ref="path:$PWD#$PACKAGE"
+deps="$ref.mitmCache"
+if [[ "$PACKAGE" != split ]]; then
+  nix build "$ref.npmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
+fi
+# The application is never built or uploaded by this job.
+app_out=$(nix eval --raw --no-update-lock-file "$ref.outPath")
+dep_out=$(nix eval --raw --no-update-lock-file "$deps.outPath")
+test "$app_out" != "$dep_out"
+bash nix/retry-nix-build.sh "$evidence/prepare-dependencies.log" nix build "$deps" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --print-build-logs
+test -d "$dep_out"
+test ! -e "$app_out"
+nix path-info -r "$dep_out"
+nix hash path --type sha256 "$dep_out"
+printf 'Prepared locked Maven dependency closure: %s\n' "$dep_out"
+git diff --exit-code -- flake.lock
+    ;;
+build)
+ref="path:$PWD#$PACKAGE"
+mkdir -p "$evidence"
+python3 nix/verify-outputs.py --package "$PACKAGE" --locks . --inputs-only > "$evidence/inputs.txt"
+# Prepare dependency closures without compiling the application.
+nix build "$ref.mitmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
+if [[ "$PACKAGE" != split ]]; then
+  nix build "$ref.npmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
+fi
+bash nix/retry-nix-build.sh "$evidence/native-initial-build.log" nix build "$ref" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --print-build-logs
+nix build "$ref" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --rebuild --keep-failed --print-build-logs 2>&1 | tee "$evidence/rebuild.log"
+if [[ "$PACKAGE" != split ]]; then
+  grep -F "> Task :kotlinWasmNpmInstall" "$evidence/rebuild.log" | grep -vE "UP-TO-DATE|SKIPPED|FROM-CACHE|NO-SOURCE"
+fi
+out=$(nix build "$ref" --no-link --no-update-lock-file --print-out-paths)
+test -d "$out"
+nix hash path --type sha256 "$out" > "$evidence/nar-hash.txt"
+(cd "$out"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$evidence/files.txt"
+sha256sum -c "$evidence/inputs.txt"
+tar -C "$out" -cf "$evidence/output.tar" .
+    ;;
+compare)
+    producer_run="${1:?Specify producer run}"
+    producer_commit="${2:?Specify producer commit}"
+    receipt_dir="$(realpath -m "${3:?Specify receipt directory}")"
+    export EVIDENCE="$evidence"
+python3 - <<'PY'
+import os, pathlib, tarfile
+for name in ("builder-a", "builder-b"):
+    root=pathlib.Path(os.environ["EVIDENCE"])/name
+    output=root/"output"
+    output.mkdir()
+    with tarfile.open(root/"output.tar") as archive:
+        archive.extractall(output, filter="data")
+PY
+python3 nix/verify-outputs.py \
+  "$evidence/builder-a" "$evidence/builder-b" \
+  --package "$PACKAGE" --locks . --producer-run "$producer_run" --producer-commit "$producer_commit" \
+  --receipt "$receipt_dir/verification.json" --report "$receipt_dir/difference.html"
+python3 - "$receipt_dir/verification.json" <<'PY'
+import json, sys
+d=json.load(open(sys.argv[1]))
+assert d["result"]=="pass"
+assert not d["release_authorized"]
+PY
+    ;;
+*) echo "Unknown verification mode: $mode" >&2; exit 2 ;;
+esac

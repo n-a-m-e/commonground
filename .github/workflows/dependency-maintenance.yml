@@ -22,6 +22,7 @@ on:
       - 'nix/wasm-config.nix'
       - 'nix/wasm-tools.gradle.kts'
       - 'nix/check-locks.py'
+      - '.github/actions/setup-nix/action.yml'
       - 'flake.nix'
       - '.github/workflows/dependency-maintenance.yml'
   push:
@@ -32,6 +33,7 @@ on:
       - 'nix/wasm-config.nix'
       - 'nix/wasm-tools.gradle.kts'
       - 'nix/check-locks.py'
+      - '.github/actions/setup-nix/action.yml'
       - 'flake.nix'
       - '.github/workflows/dependency-maintenance.yml'
 permissions:
@@ -45,7 +47,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - uses: ./.github/actions/setup-nix
       - name: Verify maintenance sees tracked uncommitted edits and rejects untracked inputs
         run: |
           nix run .#update-locks --no-update-lock-file -- --help
@@ -74,12 +76,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
-      - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
+      - uses: ./.github/actions/setup-nix
         with:
-          version: v3.1.0
-          upstream-cache-filter: true
-          read-only: true
+          cache: read-only
       - name: Record candidate dependency locks
         env:
           TARGET: ${{ github.event_name == 'push' && 'all' || inputs.target }}
@@ -155,19 +154,15 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - uses: ./.github/actions/setup-nix
       - name: Record candidate using native updater
         env:
           REQUIRE_UNCHANGED: ${{ inputs.require_unchanged }}
         run: |
           set -euo pipefail
           git ls-files --error-unmatch flake.lock nix/reproducibility-reference/deps.json
-          # Materialise the lazy source before the updater bind-mounts it.
-          nix flake archive --no-update-lock-file "path:$PWD"
-          nix build "path:$PWD#update-split-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
           sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
-          "$RUNNER_TEMP/gradle-updater"
-          python3 nix/check-locks.py nix/reproducibility-reference/deps.json
+          nix run .#update-locks --no-update-lock-file -- split
           git diff --exit-code -- flake.lock
           if [[ "$REQUIRE_UNCHANGED" == true ]]; then
             git diff --exit-code HEAD

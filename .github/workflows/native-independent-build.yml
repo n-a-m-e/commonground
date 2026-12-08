@@ -30,53 +30,17 @@ jobs:
         with:
           name: ${{ inputs.lock-artifact }}
           path: nix/reproducibility-reference
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
-      - name: Configure existing Hestia dependency cache
-        uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
+      - uses: ./.github/actions/setup-nix
         with:
-          version: v3.1.0
-          upstream-cache-filter: true
-          read-only: false
+          cache: write
       - name: Prepare only locked dependency closures
         env:
           PACKAGE: ${{ inputs.package }}
           LOCK_ARTIFACT: ${{ inputs.lock-artifact }}
         run: |
           set -euo pipefail
-          case "$PACKAGE" in
-            split) lock=nix/reproducibility-reference/deps.json ;;
-            web) lock=nix/compose-catalogue/deps.json ;;
-            wasm-reference) lock=nix/wasm-reference/deps.json ;;
-            *) exit 2 ;;
-          esac
           [[ "$PACKAGE" == split || -z "$LOCK_ARTIFACT" ]]
-          git ls-files --error-unmatch flake.lock gradle/libs.versions.toml "$lock"
-          python3 nix/check-locks.py "$lock"
-          ref="path:$PWD#$PACKAGE"
-          deps="$ref.mitmCache"
-          if [[ "$PACKAGE" != split ]]; then
-            nix build "$ref.npmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
-          fi
-          # The application is never built or uploaded by this job.
-          app_out=$(nix eval --raw --no-update-lock-file "$ref.outPath")
-          dep_out=$(nix eval --raw --no-update-lock-file "$deps.outPath")
-          test "$app_out" != "$dep_out"
-          for attempt in 1 2 3; do
-            log="$RUNNER_TEMP/prepare-dependencies-$attempt.log"
-            if nix build "$deps" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --print-build-logs 2>&1 | tee "$log"; then
-              break
-            fi
-            if [[ "$attempt" == 3 ]] || ! grep -Eq 'curl: \(22\) The requested URL returned error: 429' "$log" || ! grep -Eq 'error: cannot download .* from any mirror' "$log" || grep -Eqi 'hash mismatch' "$log"; then
-              exit 1
-            fi
-            sleep "$((45 * attempt))"
-          done
-          test -d "$dep_out"
-          test ! -e "$app_out"
-          nix path-info -r "$dep_out"
-          nix hash path --type sha256 "$dep_out"
-          printf 'Prepared locked Maven dependency closure: %s\n' "$dep_out"
-          git diff --exit-code -- flake.lock
+          bash nix/verify-build.sh prepare "$PACKAGE" "$RUNNER_TEMP/prepare-evidence"
   build:
     needs: prepare-dependencies
     runs-on: ubuntu-24.04
@@ -97,53 +61,15 @@ jobs:
         with:
           name: ${{ inputs.lock-artifact }}
           path: nix/reproducibility-reference
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
-      - name: Read-only Hestia dependency substitution
-        uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
+      - uses: ./.github/actions/setup-nix
         with:
-          version: v3.1.0
-          upstream-cache-filter: true
-          read-only: true
+          cache: read-only
       - name: Build and force rebuild from identical locked inputs
         env:
           PACKAGE: ${{ inputs.package }}
         run: |
           set -euo pipefail
-          ref="path:$PWD#$PACKAGE"
-          mkdir -p "$RUNNER_TEMP/evidence"
-          python3 nix/verify-outputs.py --package "$PACKAGE" --locks . --inputs-only > "$RUNNER_TEMP/evidence/inputs.txt"
-          # Prepare dependency closures without compiling the application.
-          nix build "$ref.mitmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
-          if [[ "$PACKAGE" != split ]]; then
-            nix build "$ref.npmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
-          fi
-          # Limit concurrent fixed-output downloads to reduce Maven rate limiting.
-          # Only retry an initial build with explicit HTTP 429 download evidence.
-          # A compiler/test failure or hash mismatch is never an accepted retry.
-          for attempt in 1 2 3; do
-            log="$RUNNER_TEMP/native-initial-build-$attempt.log"
-            if nix build "$ref" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --print-build-logs 2>&1 | tee "$log"; then
-              break
-            fi
-            if [[ "$attempt" == 3 ]] || \
-               ! grep -Eq 'curl: \(22\) The requested URL returned error: 429' "$log" || \
-               ! grep -Eq 'error: cannot download .* from any mirror' "$log" || \
-               grep -Eqi 'hash mismatch|BUILD FAILED' "$log"; then
-              exit 1
-            fi
-            echo "Dependency download rate-limited; retrying after $((45 * attempt)) seconds."
-            sleep "$((45 * attempt))"
-          done
-          nix build "$ref" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --rebuild --keep-failed --print-build-logs 2>&1 | tee "$RUNNER_TEMP/evidence/rebuild.log"
-          if [[ "$PACKAGE" != split ]]; then
-            grep -F "> Task :kotlinWasmNpmInstall" "$RUNNER_TEMP/evidence/rebuild.log" | grep -vE "UP-TO-DATE|SKIPPED|FROM-CACHE|NO-SOURCE"
-          fi
-          out=$(nix build "$ref" --no-link --no-update-lock-file --print-out-paths)
-          test -d "$out"
-          nix hash path --type sha256 "$out" > "$RUNNER_TEMP/evidence/nar-hash.txt"
-          (cd "$out"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$RUNNER_TEMP/evidence/files.txt"
-          sha256sum -c "$RUNNER_TEMP/evidence/inputs.txt"
-          tar -C "$out" -cf "$RUNNER_TEMP/evidence/output.tar" .
+          bash nix/verify-build.sh build "$PACKAGE" "$RUNNER_TEMP/evidence"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -171,29 +97,11 @@ jobs:
         with:
           name: ${{ inputs.lock-artifact }}
           path: nix/reproducibility-reference
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - uses: ./.github/actions/setup-nix
       - name: Extract actual artifacts and verify producer manifests
         run: |
           set -euo pipefail
-          python3 - <<'PY'
-          import pathlib, tarfile
-          for name in ("builder-a", "builder-b"):
-              root=pathlib.Path("evidence")/name
-              output=root/"output"
-              output.mkdir()
-              with tarfile.open(root/"output.tar") as archive:
-                  archive.extractall(output, filter="data")
-          PY
-          python3 nix/verify-outputs.py \
-            evidence/builder-a evidence/builder-b \
-            --package "${{ inputs.package }}" --locks . --producer-run "$GITHUB_RUN_ID" --producer-commit "$GITHUB_SHA" \
-            --receipt receipts/verification.json --report receipts/difference.html
-          python3 - <<'PY'
-          import json
-          d=json.load(open("receipts/verification.json"))
-          assert d["result"]=="pass"
-          assert not d["release_authorized"]
-          PY
+          bash nix/verify-build.sh compare "${{ inputs.package }}" evidence "$GITHUB_RUN_ID" "$GITHUB_SHA" receipts
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
