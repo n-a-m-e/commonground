@@ -11,8 +11,6 @@ permissions:
   actions: read
 jobs:
   wasm-independent:
-    # The explicit candidate recording commit has stale locks by design.
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/COM-60-module-layout' && github.event.head_commit.message == 'COM-60: record module-layout dependency candidates') }}
     strategy:
       fail-fast: false
       matrix:
@@ -47,7 +45,7 @@ jobs:
           mkdir -p "$evidence"
           sha256sum flake.lock gradle/libs.versions.toml nix/{compose-catalogue,wasm-reference}/{deps.json,npm/package-lock.json,npm/cache.hash} > "$evidence/inputs.txt"
           bash nix/verify-build.sh site web "$evidence"
-          test "$(cat "$evidence/web-nar.txt")" = "sha256-tFzhNUHXKMhZVAaujsjdhq8i6D3AqqGa6tUEt8wqhqw="
+          test "$(cat "$evidence/web-nar.txt")" = "sha256-zsyYhtXXa9wtqgEgMoU6ESoM/JVvzzZ5R/JDRUfRsi4="
           test "$(cat "$evidence/reference-nar.txt")" = "sha256-t4trXL1YuMZRd/ASBmtwFKE3RiAV8CGsJLUOr2HaYv0="
           python3 - "$evidence" <<'PY'
           import json, os, sys
@@ -70,7 +68,6 @@ jobs:
           path: ${{ runner.temp }}/npm-evidence/
           if-no-files-found: error
   verify-independent:
-    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/COM-60-module-layout' && github.event.head_commit.message == 'COM-60: record module-layout dependency candidates') }}
     uses: ./.github/workflows/native-independent-build.yml
   offline:
     needs: verify-independent

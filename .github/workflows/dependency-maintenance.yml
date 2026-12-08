@@ -76,9 +76,7 @@ jobs:
             nix run .#update-locks --no-update-lock-file -- --check-source
           fi
   refresh:
-    # One explicit pilot relock; remove this condition after candidate review.
-    if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.target != 'split') || (github.event_name == 'push' && github.ref == 'refs/heads/COM-60-module-layout' && github.event.head_commit.message == 'COM-60: record module-layout dependency candidates')
+    if: github.event_name == 'workflow_dispatch' && inputs.target != 'split'
     needs: source-selection
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -95,8 +93,8 @@ jobs:
           cache: read-only
       - name: Record candidate dependency locks
         env:
-          TARGET: ${{ github.event_name == 'push' && 'web' || inputs.target }}
-          GRADLE_ONLY: ${{ inputs.gradle_only || false }}
+          TARGET: ${{ inputs.target }}
+          GRADLE_ONLY: ${{ inputs.gradle_only }}
           REQUIRE_UNCHANGED: ${{ inputs.require_unchanged }}
           USE_BWRAP: '0'
         run: |
