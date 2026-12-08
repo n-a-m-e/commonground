@@ -16,7 +16,7 @@
 
     services.postgresql = {
       enable = true;
-      settings.listen_addresses = "";
+      settings.listen_addresses = lib.mkForce "";
       authentication = lib.mkForce ''
         local all all peer
       '';
