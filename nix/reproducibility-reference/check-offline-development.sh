@@ -21,6 +21,24 @@ export LOGNAME=offline
 mkdir -p "$GRADLE_USER_HOME"
 test -z "$(find "$GRADLE_USER_HOME" -mindepth 1 -print -quit)"
 test -z "$(find "$HOME" -type f -print -quit)"
+# The namespace's mapped UID may make the JVM choose /root instead of HOME.
+# Skiko extracts its native library under Java's user.home by default.
+# Set the properties for every JVM, including Gradle test worker processes.
+export JAVA_TOOL_OPTIONS="-Duser.home=$HOME -Djava.io.tmpdir=$TMPDIR"
+java -XshowSettings:properties -version 2>&1 | grep -E 'user.home =|java.io.tmpdir ='
+test -d "$HOME" && test -w "$HOME"
+test -d "$TMPDIR" && test -w "$TMPDIR"
+# Preserve test diagnostics on both success and failure.
+collect_test_results() {
+    mkdir -p "$root/offline-evidence/tests"
+    for module in core server client; do
+        if [ -d "$module/build/test-results" ]; then
+            mkdir -p "$root/offline-evidence/tests/$module"
+            cp -r "$module/build/test-results/." "$root/offline-evidence/tests/$module/"
+        fi
+    done
+}
+trap collect_test_results EXIT
 unset http_proxy https_proxy HTTP_PROXY HTTPS_PROXY ALL_PROXY all_proxy
 unset MITM_CACHE_CERT_DIR MITM_CACHE_CA MITM_CACHE_KEYSTORE MITM_CACHE_KS_PWD
 # Explicit network negative control, not just a proxy configuration.
@@ -43,7 +61,17 @@ test "$MITM_CACHE_HOST" = 127.0.0.1
 test -s "$MITM_CACHE_CA"
 gradle --version
 gradle clean
-gradle check
+if ! gradle check; then
+    # The default Gradle console hides the nested test exception.
+    python3 - <<'PY'
+from pathlib import Path
+import xml.etree.ElementTree as ET
+for path in sorted(Path(".").glob("*/build/test-results/**/TEST-*.xml")):
+    for failure in ET.parse(path).getroot().findall(".//failure"):
+        print(path, failure.get("message"), failure.text, sep="\n")
+PY
+    exit 1
+fi
 runHook postCheck
 gradle assemble :server:installDist
 test "$(java -cp 'server/build/install/server/lib/*' example.app.MainKt)" = "Hello, Nix!"
@@ -58,8 +86,4 @@ for module in core client server; do
     done
 done
 cp client/build/reference-renders/*.png "$root/offline-evidence/"
-mkdir -p "$root/offline-evidence/tests"
-for module in core server client; do
-    cp -r "$module/build/test-results" "$root/offline-evidence/tests/$module"
-done
 printf 'Offline Gradle development: seven tests and matching JAR/PNG bytes; no external networking.\n'
