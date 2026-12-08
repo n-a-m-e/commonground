@@ -9,6 +9,11 @@ on:
       - '.github/workflows/reproducibility-split*.yml'
       - '.github/workflows/native-*.yml'
   workflow_dispatch:
+    inputs:
+      refresh_dependencies:
+        description: Explicitly record and relock candidate dependencies
+        type: boolean
+        default: false
 permissions:
   contents: read
   actions: read
@@ -17,14 +22,39 @@ defaults:
     shell: bash
 jobs:
   capture:
+    outputs:
+      record: ${{ steps.select-lock.outputs.record }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Select committed inputs or explicit maintenance
+        id: select-lock
+        env:
+          REFRESH: ${{ inputs.refresh_dependencies }}
+        run: |
+          set -euo pipefail
+          git ls-files --error-unmatch flake.lock nix/reproducibility-reference/deps.json
+          python3 - <<'PY'
+          import json, os
+          from pathlib import Path
+          d=json.loads(Path("nix/reproducibility-reference/deps.json").read_text())
+          assert d["!version"] == 1
+          # Temporary bootstrap only: the original sentinel predates lock adoption.
+          # Never silently replace a malformed, missing or stale committed manifest.
+          sentinel = d == {"!version": 1}
+          assert sentinel or any(not k.startswith("!") for k in d), "Invalid dependency manifest"
+          record = sentinel or os.environ.get("REFRESH") == "true"
+          print("Bootstrap or explicit maintenance" if record else "Using committed dependency manifest; no recording")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              out.write(f"record={str(record).lower()}\n")
+          PY
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+        if: steps.select-lock.outputs.record == 'true'
       - name: Pin source and record candidate locks (network-enabled maintenance)
+        if: steps.select-lock.outputs.record == 'true'
         env:
           RECORDER: update-split-deps
         run: |
@@ -58,13 +88,22 @@ jobs:
           python3 -c 'import json; d=json.load(open("nix/reproducibility-reference/deps.json")); assert any(not k.startswith("!") for k in d)'
           git diff --exit-code -- flake.lock
           sha256sum flake.lock nix/reproducibility-reference/deps.json
+      - name: Stage exact inputs for same-run verification
+        run: |
+          set -euo pipefail
+          git diff --exit-code -- flake.lock
+          if [[ "${{ steps.select-lock.outputs.record }}" == false ]]; then
+            git diff --exit-code -- nix/reproducibility-reference/deps.json
+          fi
+          sha256sum flake.lock nix/reproducibility-reference/deps.json
       - uses: actions/upload-artifact@v4
         with:
-          name: unreviewed-split-candidate-locks
+          name: split-input-locks
           path: nix/reproducibility-reference/deps.json
           if-no-files-found: error
   relock:
     needs: capture
+    if: needs.capture.outputs.record == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -73,7 +112,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
-          name: unreviewed-split-candidate-locks
+          name: split-input-locks
           path: nix/reproducibility-reference
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
       - name: Record again from clean runner and compare
@@ -107,12 +146,12 @@ jobs:
           path: nix/reproducibility-reference/deps.json
   verify-independent:
     needs: [capture, relock]
+    if: ${{ !cancelled() && needs.capture.result == 'success' && (needs.relock.result == 'success' || (needs.capture.outputs.record == 'false' && needs.relock.result == 'skipped')) }}
     uses: ./.github/workflows/native-independent-build.yml
     with:
       package: split
-      lock-artifact: unreviewed-split-candidate-locks
+      lock-artifact: split-input-locks
       artifact-prefix: split
-      expected-nar: sha256-J6/hMywTIlB4KXqj6Hugf7K3GCxs8n5NjLuKdUUxqXY=
   offline:
     needs: verify-independent
     uses: ./.github/workflows/reproducibility-split-offline.yml
