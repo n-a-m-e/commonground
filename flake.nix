@@ -94,7 +94,7 @@
         python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["lockfileVersion"] == 3; assert all(p.get("integrity","").startswith(("sha512-","sha256-")) and p["resolved"].startswith("https://registry.npmjs.org/") for p in d["packages"].values() if "resolved" in p and not p.get("link",False))' "$dir/package-lock.json"
         grep -Eq '^sha256-[A-Za-z0-9+/]{43}=$' "$dir/cache.hash"
       done
-      python -c 'import json,sys; [(_ for _ in ()).throw(ValueError(p)) for p in sys.argv[1:] if not any(not k.startswith("!") for k in json.load(open(p)))]' ${./nix/wasm-reference/deps.json} ${./nix/compose-catalogue/deps.json}
+      python -c 'import json,sys; [(_ for _ in ()).throw(ValueError(p)) for p in sys.argv[1:] if not any(not k.startswith("!") for k in json.load(open(p)))]' ${./nix/wasm-reference/deps.json} ${./nix/compose-catalogue/deps.json} ${./nix/server/backend-deps.json}
       touch "$out"
     '';
     site = pkgs.runCommand "commonground-pages" { nativeBuildInputs = [ pkgs.python312 ]; inherit sourceRevision; } ''
@@ -147,7 +147,8 @@
       '';
     };
     updateShell = pkgs.mkShell {
-      packages = [ gradle jdk pkgs.python312 nodejs binaryen pkgs.git pkgs.cacert ];
+      inputsFrom = [ backend composeCatalogue ];
+      packages = [ pkgs.git pkgs.cacert pkgs.prefetch-npm-deps ];
       WASM_TEMPLATE_SRC = wasm-template.outPath;
     };
   in {
