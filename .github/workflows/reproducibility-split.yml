@@ -152,7 +152,9 @@ jobs:
       artifact-prefix: split
   offline:
     needs: verify-independent
+    if: ${{ !cancelled() && needs.verify-independent.result == 'success' }}
     uses: ./.github/workflows/reproducibility-split-offline.yml
   dependency-integrity:
     needs: verify-independent
+    if: ${{ !cancelled() && needs.verify-independent.result == 'success' }}
     uses: ./.github/workflows/native-negative-dependencies.yml
