@@ -1,7 +1,7 @@
 package commonground.matrix
 
 import de.connect2x.trixnity.client.MatrixClient
-import de.connect2x.trixnity.clientserverapi.client.MatrixClientServerApiClient
+import de.connect2x.trixnity.clientserverapi.client.MatrixClientServerApiClientImpl
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.*
@@ -24,7 +24,7 @@ object MatrixProbe {
                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
             )
         }
-        val client = MatrixClientServerApiClient.create(
+        val client = MatrixClientServerApiClientImpl(
             baseUrl = Url("https://matrix.invalid"),
             httpClientEngine = engine,
         )
@@ -49,7 +49,7 @@ object MatrixProbe {
                 headers = headersOf(HttpHeaders.ContentType, ContentType.Application.Json.toString()),
             )
         }
-        val client = MatrixClientServerApiClient.create(
+        val client = MatrixClientServerApiClientImpl(
             baseUrl = Url("https://matrix.invalid"),
             httpClientEngine = engine,
         )

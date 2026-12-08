@@ -39,3 +39,7 @@ local Synapse with two test clients and E2EE round trip; native tor-kmp and
 TorJS integration via verified injected transport, fail closed. No claims of
 E2EE, live network or production security from these offline API tests.
 COM-75 documentation-first and COM-67 backend/paid runtime gates unchanged.
+
+## Factory compile repair
+
+Recorder B in 48153540845 resolved dependencies and reached actual Kotlin JVM compilation, but reported unresolved `MatrixClientServerApiClient.create` and consequent type errors. Inspected upstream v5.10.1 MatrixClientServerApiClient.kt again; its public MatrixClientServerApiClientImpl secondary constructor accepts baseUrl and httpClientEngine. Try that explicit constructor instead of companion factory dispatch. No dependency change, networking change or test relaxation. Published artifact compatibility remains subject to CI. Record candidates again independently, leave existing lock files unchanged until validation.

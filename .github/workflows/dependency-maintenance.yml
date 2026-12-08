@@ -82,7 +82,7 @@ jobs:
   refresh:
     # Isolated initial recording; delete after reviewed candidate adoption.
     if: >-
-      (github.event_name == 'workflow_dispatch' && inputs.target != 'split') || (github.event_name == 'push' && github.ref == 'refs/heads/COM-60-matrix-probe' && github.event.head_commit.message == 'COM-60: add isolated Trixnity JVM and Wasm conformance')
+      (github.event_name == 'workflow_dispatch' && inputs.target != 'split') || (github.event_name == 'push' && github.ref == 'refs/heads/COM-60-matrix-probe' && github.event.head_commit.message == 'COM-60: use explicit Trixnity API client constructor')
     needs: source-selection
     runs-on: ubuntu-24.04
     timeout-minutes: 90
