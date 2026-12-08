@@ -191,6 +191,11 @@
   "app/cash/sqldelight#app.cash.sqldelight.gradle.plugin/2.2.1": {
    "pom": "sha256-Kikw8B4kH4x93SNysOB+uYDr0uxwAScfoRqhWiMV5kI="
   },
+  "app/cash/sqldelight#async-extensions-jvm/2.2.1": {
+   "jar": "sha256-gljBnWFOHWRhZE7P3FGyWbZJZIQSEqBIi50S6YiN5O8=",
+   "module": "sha256-f7yKI59vrW9skUMXbJ+WEdENuLqr+XGCYHfYLgrPDMc=",
+   "pom": "sha256-kJI2Z4sQCBD4nfYHQHKHEognPI3ncVgLhhoHdDePGPE="
+  },
   "app/cash/sqldelight#async-extensions-wasm-js/2.2.1": {
    "module": "sha256-6Qq83tnPAW+IURGLxKhiknGDhotJsc+fbOw1Dn2JE6E=",
    "pom": "sha256-vr+lnE7Rf+t6QKtc0IFq08TuZiLhiFV+BkY/yvML9qY="
@@ -227,6 +232,11 @@
    "module": "sha256-J/9wnwRT5438RtFc+yyfS3zvpVgmoybXDpAXXJELgNo=",
    "pom": "sha256-txJCF7ZFxnN96k3U/t/mQu5hX86/k2mQhxgSy+ef3g4="
   },
+  "app/cash/sqldelight#jdbc-driver/2.2.1": {
+   "jar": "sha256-rrIhlJhO2/JuEvDX41F2y9nw9bivq30u1hgUR/PGmEs=",
+   "module": "sha256-a2eVEp7HBxMb1A06IBJ+0UpsJeXXyoSTkHw41cOWuFE=",
+   "pom": "sha256-tOufvkLPX2zVWOVurh6tEeIn1KY5Z/QGUrjNINuyvpo="
+  },
   "app/cash/sqldelight#migration-env/2.2.1": {
    "jar": "sha256-FJ7l1ctV0cZP+teZe2fFYw23sDj42kaLWN3AhMvj91M=",
    "module": "sha256-1iJGS4RDuS2Qw0Q62Pp+e0LpYRv5tGBE7zfk6HR/nYk=",
@@ -236,6 +246,11 @@
    "jar": "sha256-2ydvXh3raeokrYxG+Nk1tER8wxZv8U2i83OOSEfrH84=",
    "module": "sha256-ztWuyfE74CHWk/7iB/kFm5SP6jzJGztVacS8IOLvWTM=",
    "pom": "sha256-IzM5XIgmD/F/AAcjwIF4CJ6NgSfKXruRXctaOJ3sO0U="
+  },
+  "app/cash/sqldelight#runtime-jvm/2.2.1": {
+   "jar": "sha256-WDv4XMkOa5t4Exw31RR5OjWIAXgul3kKx56Xy68Hu9E=",
+   "module": "sha256-H1E2OBdIwWkXzT7+uX3pBcJBYycUooHUVakeBTA0n5U=",
+   "pom": "sha256-s+uDWPZZt+hWmSaM75UpWIdKWNc78k96uKNHyh4kkY8="
   },
   "app/cash/sqldelight#runtime-wasm-js/2.2.1": {
    "module": "sha256-bIbBVfgiRExa9T1zup+Bs7p+jhad2w30zg15kXiakuU=",
@@ -249,6 +264,11 @@
    "jar": "sha256-IMx+wCJ/42aRR28EE953Gy+diTC/D+HTYCigfZ5ig6Y=",
    "module": "sha256-9LFA5Tb7xdMXgPFzZGmVwGx3si4Qxi5ldH171AadbPI=",
    "pom": "sha256-CYLtwySLJXc2Up4FPfXgZiE3oUSA3TBXqp3Y4ghMCiw="
+  },
+  "app/cash/sqldelight#sqlite-driver/2.2.1": {
+   "jar": "sha256-ks6rE2eE3fzt59Pac+ddESgvYc7ceLcEP0OxfC6dMKo=",
+   "module": "sha256-RMfWMoQv9pOhhowLA2iQCgeX5+FKRf9Y2b/EJauXMi0=",
+   "pom": "sha256-Xvsz/lbmGp/vag6de8UV6bQq8wm7Cf+2iEOmMiaSNCY="
   },
   "app/cash/sqldelight#web-worker-driver-wasm-js/2.2.1": {
    "module": "sha256-aC1nNnZPX4mqYUzFC/NsrzON0ZkfMxBP+q1d43itG6Y=",
@@ -883,6 +903,11 @@
   "org/jetbrains/kotlinx#kotlinx-coroutines-bom/1.9.0": {
    "pom": "sha256-vqVRHpAB8sWTq1CA3xMbIZq14ghcxZec5YPqzUlG/Xg="
   },
+  "org/jetbrains/kotlinx#kotlinx-coroutines-core-jvm/1.10.2": {
+   "jar": "sha256-XKF1s43zMf1kFVs1zYyuElH6nuNpcJs21C4KKIzM4/0=",
+   "module": "sha256-6eSnS02/4PXr7tiNSfNUbD7DCJQZsg5SUEAxNcLGTFM=",
+   "pom": "sha256-ZY9Xa5bIMuc4JAatsZfWTY4ul94Q6W36NwDez6KmDe8="
+  },
   "org/jetbrains/kotlinx#kotlinx-coroutines-core-jvm/1.8.0": {
    "jar": "sha256-mGCQahk3SQv187BtLw4Q70UeZblbJp8i2vaKPR9QZcU=",
    "module": "sha256-/2oi2kAECTh1HbCuIRd+dlF9vxJqdnlvVCZye/dsEig=",
@@ -1058,8 +1083,22 @@
    "module": "sha256-SL8dbItdyU90ZSvReQD2VN63FDUCSM9ej8onuQkMjg0=",
    "pom": "sha256-m/fP/EEPPoNywlIleN+cpW2dQ72TfjCUhwbCMqlDs1U="
   },
+  "org/slf4j#slf4j-api/2.0.17": {
+   "jar": "sha256-e3UdlSBhlU1av+1xgcH2RdM2CRtnmJFZHWMynGIuuDI=",
+   "pom": "sha256-FQxAKH987NwhuTgMqsmOkoxPM8Aj22s0jfHFrJdwJr8="
+  },
+  "org/slf4j#slf4j-bom/2.0.17": {
+   "pom": "sha256-940ntkK0uIbrg5/BArXNn+fzDzdZn/5oGFvk4WCQMek="
+  },
+  "org/slf4j#slf4j-parent/2.0.17": {
+   "pom": "sha256-lc1x6FLf2ykSbli3uTnVfsKy5gJDkYUuC1Rd7ggrvzs="
+  },
   "org/sonatype/oss#oss-parent/7": {
    "pom": "sha256-tR+IZ8kranIkmVV/w6H96ne9+e9XRyL+kM5DailVlFQ="
+  },
+  "org/xerial#sqlite-jdbc/3.51.0.0": {
+   "jar": "sha256-sMqM+A1u/4DuGKpuimqnL2l68L+cgixLKtnjXHoxRuE=",
+   "pom": "sha256-8apriAUbmPsVQMvrlWxJmGYJJ/zIjk5Bt9/iE7sGBuQ="
   }
  }
 }
