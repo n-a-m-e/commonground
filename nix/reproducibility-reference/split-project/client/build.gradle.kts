@@ -25,7 +25,7 @@ kotlin {
         jvmMain.dependencies { implementation(libs.sqldelight.sqlite.driver) }
         jvmTest.dependencies {
             implementation(compose.desktop.currentOs)
-            implementation(libs.coroutines)
+            implementation(libs.fixture.coroutines.core)
         }
     }
 }

@@ -58,7 +58,7 @@ jobs:
           from pathlib import Path
           p=Path("nix/reproducibility-reference/deps.json")
           d=json.loads(p.read_text())
-          version=tomllib.loads(Path("nix/reproducibility-reference/split-project/gradle/libs.versions.toml").read_text())["versions"]["sqldelight"]
+          version=tomllib.loads(Path("gradle/libs.versions.toml").read_text())["versions"]["sqldelight"]
           entry=d["https://repo.maven.apache.org/maven2"][f"app/cash/sqldelight#async-extensions-jvm/{version}"]
           with open(os.environ["GITHUB_ENV"],"a") as env:
               env.write("DEPENDENCY_HASH="+entry["jar"]+"\n")

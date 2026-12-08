@@ -6,6 +6,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "commonground-split-reference";
   version = "0.1.0";
   inherit src;
+  CG_VERSION_CATALOG = "${../../gradle/libs.versions.toml}";
   nativeBuildInputs = [ gradle jdk python3 ];
   JAVA_HOME = jdk.home;
   FONTCONFIG_FILE = makeFontsConf { fontDirectories = [ dejavu_fonts ]; };

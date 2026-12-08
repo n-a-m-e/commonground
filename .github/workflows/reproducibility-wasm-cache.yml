@@ -1,10 +1,11 @@
-name: COM-60 single-source npm policy verification
+name: COM-60 shared version catalogue verification
 on:
   push:
     branches: [COM-60-reproducibility-conformance]
     paths:
       - 'nix/wasm-build.nix'
       - 'nix/wasm-tools.gradle.kts'
+      - 'gradle/libs.versions.toml'
       - '.github/workflows/reproducibility-wasm-cache.yml'
   workflow_dispatch:
 permissions:
@@ -29,12 +30,10 @@ jobs:
           set -euo pipefail
           evidence="$RUNNER_TEMP/npm-evidence"
           mkdir -p "$evidence"
-          sha256sum flake.lock nix/{compose-catalogue,wasm-reference}/{deps.json,npm/package-lock.json,npm/cache.hash} > "$evidence/inputs.txt"
+          sha256sum flake.lock gradle/libs.versions.toml nix/{compose-catalogue,wasm-reference}/{deps.json,npm/package-lock.json,npm/cache.hash} > "$evidence/inputs.txt"
           nix flake check --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs 2>&1 | tee "$evidence/flake-check.log"
-          # Require actual npm task execution for each changed derivation, not just substitution.
-          for package in commonground-compose-catalogue commonground-wasm-reference-npm; do
-            grep -Fx "$package> > Task :kotlinWasmNpmInstall" "$evidence/flake-check.log"
-          done
+          # The shared catalogue changes the web derivation, not the independent upstream template.
+          grep -Fx "commonground-compose-catalogue> > Task :kotlinWasmNpmInstall" "$evidence/flake-check.log"
           web=$(nix build .#web --no-link --no-update-lock-file --print-out-paths)
           reference=$(nix build .#wasm-reference --no-link --no-update-lock-file --print-out-paths)
           nix hash path --type sha256 "$web" | tee "$evidence/web-nar.txt"
@@ -47,10 +46,10 @@ jobs:
           nix run .#browser-smoke --no-update-lock-file -- "$reference" 2>&1 | tee "$evidence/reference-browser.log"
           sha256sum -c "$evidence/inputs.txt"
           git diff --exit-code HEAD
-          echo "Single-source npm policy: both npm tasks executed, identical distributions and browser checks passed"
+          echo "Shared catalogue: web npm task executed, identical distributions and browser checks passed"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: single-source-npm-policy-evidence
+          name: shared-version-catalogue-evidence
           path: ${{ runner.temp }}/npm-evidence/
           if-no-files-found: error

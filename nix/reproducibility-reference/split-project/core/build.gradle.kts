@@ -10,7 +10,7 @@ kotlin {
     jvm()
     sourceSets {
         commonTest.dependencies { implementation(kotlin("test")) }
-        jvmMain.dependencies { api(libs.coroutines) }
+        jvmMain.dependencies { api(libs.fixture.coroutines.core) }
     }
 }
 

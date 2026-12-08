@@ -5,6 +5,7 @@ on:
     paths:
       - 'flake.nix'
       - 'flake.lock'
+      - 'gradle/libs.versions.toml'
       - 'nix/reproducibility-reference/**'
       - '.github/workflows/reproducibility-split*.yml'
       - '.github/workflows/native-*.yml'

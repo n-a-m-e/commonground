@@ -69,6 +69,7 @@ jobs:
             test -x "$JAVA_HOME/bin/java"
             test -r "$FONTCONFIG_FILE"
             test -d "$mitmCache"
+            cmp "$CG_VERSION_CATALOG" gradle/libs.versions.toml
             gradle --version
           ' 2>&1 | tee "$evidence/direct-develop.log"
           sha256sum -c "$RUNNER_TEMP/offline-evidence/inputs.txt"
