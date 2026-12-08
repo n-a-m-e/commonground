@@ -71,7 +71,7 @@ jobs:
             test -d "$mitmCache"
             gradle --version
           ' 2>&1 | tee "$evidence/direct-develop.log"
-          git diff --exit-code -- flake.lock nix/reproducibility-reference/deps.json
+          sha256sum -c "$RUNNER_TEMP/offline-evidence/inputs.txt"
       - name: Execute ordinary Gradle tasks with external networking disabled
         run: |
           set -euo pipefail
