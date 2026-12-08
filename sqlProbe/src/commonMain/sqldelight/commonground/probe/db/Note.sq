@@ -1,7 +1,13 @@
-CREATE TABLE note (id INTEGER NOT NULL PRIMARY KEY, body TEXT NOT NULL);
+CREATE TABLE note (id INTEGER NOT NULL PRIMARY KEY, body TEXT NOT NULL, archived INTEGER NOT NULL DEFAULT 0);
 
 insertNote:
 INSERT INTO note(id, body) VALUES (?, ?);
 
 allNotes:
 SELECT * FROM note ORDER BY id;
+
+deleteNote:
+DELETE FROM note WHERE id = ?;
+
+archiveNote:
+UPDATE note SET archived = 1 WHERE id = ?;
