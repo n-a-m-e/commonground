@@ -1,11 +1,11 @@
 # Native Nixpkgs hooks only; the upstream Gradle project is unchanged.
-{ stdenvNoCC, gradle, jdk21, python3, src }:
+{ stdenvNoCC, gradle, jdk, python3, src }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "commonground-kotlin-reference";
   version = "0.1.0";
   inherit src;
-  nativeBuildInputs = [ gradle jdk21 python3 ];
-  JAVA_HOME = jdk21.home;
+  nativeBuildInputs = [ gradle jdk python3 ];
+  JAVA_HOME = jdk.home;
   mitmCache = gradle.fetchDeps {
     pkg = finalAttrs.finalPackage;
     data = ./deps.json;
@@ -20,8 +20,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     "--no-watch-fs"
     "-Porg.gradle.java.installations.auto-download=false"
     "-Porg.gradle.java.installations.auto-detect=false"
-    "-Porg.gradle.java.installations.paths=${jdk21.home}"
-    "-Dorg.gradle.java.home=${jdk21.home}"
+    "-Porg.gradle.java.installations.paths=${jdk.home}"
+    "-Dorg.gradle.java.home=${jdk.home}"
   ];
   preBuild = ''
     export HOME="$TMPDIR/home"

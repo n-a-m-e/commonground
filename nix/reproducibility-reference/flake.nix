@@ -9,13 +9,8 @@
     let
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
-      # Match the upstream reference's Gradle version rather than introducing
-      # a Gradle upgrade as another variable. Use only the Nixpkgs builder.
-      gradle = (pkgs.gradle-packages.mkGradle {
-        version = "9.1.0";
-        hash = "sha256-oX3dhaJran9d23H/iwX8UQTAICxuZHgkKXkMkzaGyAY=";
-        defaultJava = pkgs.jdk21;
-      }).wrapped;
+      # Use the pinned Nixpkgs default throughout; historical exact builds live at their original commits.
+      inherit (pkgs) gradle;
       reference = pkgs.callPackage ./package.nix {
         inherit gradle;
         src = fixture-source.outPath + "/tests/fixtures/kotlin-app";
@@ -36,6 +31,6 @@
         update-compose-deps = compose.mitmCache.updateScript;
         update-split-deps = split.mitmCache.updateScript;
       };
-      checks.${system} = { inherit reference ktor compose split; };
+      checks.${system} = { inherit split; };
     };
 }

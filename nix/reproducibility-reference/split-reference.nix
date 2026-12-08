@@ -1,17 +1,18 @@
 # Standard Gradle modules; Nix only supplies the environment and packages/checks outputs.
-{ lib, stdenvNoCC, stdenv, gradle, jdk21, python3, src, makeFontsConf,
-  dejavu_fonts, fontconfig, freetype, libGL, xorg }:
+{ lib, stdenvNoCC, stdenv, gradle, jdk, python3, src, makeFontsConf,
+  dejavu_fonts, fontconfig, freetype, libGL, libx11, libxext, libxi, libxrender, libxtst,
+  libxrandr, libxcursor, libxfixes }:
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "commonground-split-reference";
   version = "0.1.0";
   inherit src;
-  nativeBuildInputs = [ gradle jdk21 python3 ];
-  JAVA_HOME = jdk21.home;
+  nativeBuildInputs = [ gradle jdk python3 ];
+  JAVA_HOME = jdk.home;
   FONTCONFIG_FILE = makeFontsConf { fontDirectories = [ dejavu_fonts ]; };
   LD_LIBRARY_PATH = lib.makeLibraryPath [
     stdenv.cc.cc.lib fontconfig freetype libGL
-    xorg.libX11 xorg.libXext xorg.libXi xorg.libXrender xorg.libXtst
-    xorg.libXrandr xorg.libXcursor xorg.libXfixes
+    libx11 libxext libxi libxrender libxtst
+    libxrandr libxcursor libxfixes
   ];
   mitmCache = gradle.fetchDeps { pkg = finalAttrs.finalPackage; data = ./deps.json; };
   gradleBuildTask = "assemble :server:installDist :core:publishToMavenLocal :client:publishToMavenLocal";
@@ -22,8 +23,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     "--no-configuration-cache" "--no-build-cache" "--no-watch-fs"
     "-Porg.gradle.java.installations.auto-download=false"
     "-Porg.gradle.java.installations.auto-detect=false"
-    "-Porg.gradle.java.installations.paths=${jdk21.home}"
-    "-Dorg.gradle.java.home=${jdk21.home}"
+    "-Porg.gradle.java.installations.paths=${jdk.home}"
+    "-Dorg.gradle.java.home=${jdk.home}"
   ];
   preBuild = ''
     export HOME="$TMPDIR/home"

@@ -1,14 +1,15 @@
 # COM-60: cumulative Compose extension of the verified Ktor fixture.
 # Synthetic only; not CommonGround product UI. Based on the offscreen testing
 # approach in Tono's shared/test@jvm/ShowcaseRenderTest.kt, not its build system.
-{ ktor, lib, stdenv, makeFontsConf, dejavu_fonts, fontconfig, freetype, libGL, xorg }:
+{ ktor, lib, stdenv, makeFontsConf, dejavu_fonts, fontconfig, freetype, libGL, libx11, libxext, libxi, libxrender, libxtst,
+  libxrandr, libxcursor, libxfixes }:
 ktor.overrideAttrs (finalAttrs: previousAttrs: {
   pname = "commonground-kotlin-compose-reference";
   FONTCONFIG_FILE = makeFontsConf { fontDirectories = [ dejavu_fonts ]; };
   LD_LIBRARY_PATH = lib.makeLibraryPath [
     stdenv.cc.cc.lib fontconfig freetype libGL
-    xorg.libX11 xorg.libXext xorg.libXi xorg.libXrender xorg.libXtst
-    xorg.libXrandr xorg.libXcursor xorg.libXfixes
+    libx11 libxext libxi libxrender libxtst
+    libxrandr libxcursor libxfixes
   ];
   postPatch = (previousAttrs.postPatch or "") + ''
     # Compose's transitive AndroidX dependencies may be published in Google Maven.
