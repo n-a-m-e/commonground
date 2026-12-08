@@ -44,6 +44,15 @@ sqldelight {
         create("ReferenceDatabase") {
             packageName.set("example.client.db")
             generateAsync.set(true)
+            schemaOutputDirectory.set(file("src/commonMain/sqldelight/databases"))
+            verifyMigrations.set(true)
         }
     }
+}
+
+// SQLDelight 2.2.1's verification source filter includes .sq/.sqm, not .db.
+// Track the historical snapshots too so incremental local checks cannot go stale.
+tasks.named("verifyCommonMainReferenceDatabaseMigration") {
+    inputs.files(fileTree("src/commonMain/sqldelight/databases") { include("*.db") })
+        .withPathSensitivity(PathSensitivity.RELATIVE)
 }

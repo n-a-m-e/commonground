@@ -35,6 +35,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     fi
   '';
   postCheck = ''
+    test -f client/src/commonMain/sqldelight/databases/1.db
+    test -f client/build/tmp/verifyCommonMainReferenceDatabaseMigration/success.txt
+    echo 'Native SQLDelight historical schema migration verification passed'
     python3 - <<'PY'
     import xml.etree.ElementTree as ET
     from pathlib import Path
