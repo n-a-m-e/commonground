@@ -37,6 +37,7 @@ jobs:
           if-no-files-found: error
   compare:
     needs: build
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -66,6 +67,7 @@ jobs:
           if-no-files-found: error
   negative:
     needs: compare
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
