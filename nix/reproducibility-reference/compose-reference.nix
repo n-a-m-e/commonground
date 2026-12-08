@@ -50,6 +50,40 @@ ktor.overrideAttrs (finalAttrs: previousAttrs: {
     }
     GRADLE
 
+    # Compose 1.9 moved desktop Runtime upstream to AndroidX. The old
+    # JetBrains runtime is a forwarding artifact with the same JAR basename.
+    # Keep Gradle's duplicate-file checks enabled; normalize only this
+    # runtime dependency in the server's JVM distribution.
+    cat >> app/build.gradle.kts <<'GRADLE'
+
+    dependencies {
+        runtimeOnly("androidx.compose.runtime:runtime:1.9.0")
+    }
+
+    configurations.named("runtimeClasspath") {
+        exclude(group = "org.jetbrains.compose.runtime", module = "runtime")
+        exclude(group = "org.jetbrains.compose.runtime", module = "runtime-desktop")
+    }
+
+    val verifyComposeRuntimePackaging by tasks.registering {
+        doLast {
+            val artifacts = configurations.getByName("runtimeClasspath")
+                .incoming.artifacts.artifacts
+            val runtimeJars = artifacts.filter { it.file.name == "runtime-desktop-1.9.0.jar" }
+            runtimeJars.forEach { println("Compose runtime artifact: " + it.id.componentIdentifier.displayName) }
+            check(runtimeJars.size == 1) { "Expected exactly one Compose runtime JAR: " + runtimeJars }
+            val origin = runtimeJars.single().id.componentIdentifier
+                as org.gradle.api.artifacts.component.ModuleComponentIdentifier
+            check(origin.group == "androidx.compose.runtime" && origin.module == "runtime-desktop" &&
+                origin.version == "1.9.0") { "Unexpected Compose runtime origin: " + origin }
+        }
+    }
+
+    tasks.matching { it.name in listOf("distTar", "distZip", "installDist") }.configureEach {
+        dependsOn(verifyComposeRuntimePackaging)
+    }
+    GRADLE
+
     mkdir -p shared/src/commonMain/kotlin/example/shared
     cat > shared/src/commonMain/kotlin/example/shared/ReferenceCard.kt <<'KOTLIN'
     package example.shared
@@ -166,5 +200,6 @@ ktor.overrideAttrs (finalAttrs: previousAttrs: {
     mkdir -p "$out/rendered-previews"
     cp shared/build/reference-renders/density-{1,2}.png "$out/rendered-previews/"
     jar tf "$out/archives/shared/shared-jvm-1.0.0.jar" | grep -Fx example/shared/ReferenceCardKt.class
+    jar tf "$out/application/lib/runtime-desktop-1.9.0.jar" | grep -Fx androidx/compose/runtime/Composer.class
   '';
 })
