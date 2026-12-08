@@ -1,4 +1,4 @@
-plugins { alias(libs.plugins.kotlinMultiplatform) }
+plugins { id("org.jetbrains.kotlin.multiplatform") }
 
 kotlin {
     jvmToolchain(21)
