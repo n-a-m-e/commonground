@@ -1,0 +1,7 @@
+# Maintenance responsibility (COM-3, COM-60)
+
+Owner decision 2026-12-08: minimise total maintenance responsibility, not repository size. Reuse upstream maintained capabilities; keep native Nixpkgs packaging and standard Gradle/Kotlin source layout. Prefer native functionality, configuration, maintained libraries, upstream contributions, then local implementation. Maintain one authoritative definition for each dependency, toolchain and behavior. Never weaken security, reproducibility or functional gates to reduce lines of code.
+
+The successful cumulative Compose reference (run 47961941805) is preserved. The split comparison uses plain source files, one version catalogue and three ordinary Gradle modules instead of generating the server and client in Nix and compensating for their mixed distribution with dependency exclusions. It retains the seven functional tests, two PNGs, local Maven publications and independent artifact comparisons. Native Nixpkgs remains the builder. Capture/relock is factored into one reusable workflow for new targets; migrate historical callers only once the new workflow passes. Candidate locks remain unreviewed, never production input.
+
+Evaluate removed workarounds, upstream patch count, custom scripts and upgrade steps before choosing a permanent approach. Next: complete split verification, consolidate reusable callers, verify ordinary offline developer builds, then extend with SQLDelight and Wasm. COM-75 and COM-67 remain gates; no production application or backend development is authorised by this experiment.

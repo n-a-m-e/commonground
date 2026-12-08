@@ -1,0 +1,20 @@
+name: COM-60 split Kotlin reference
+on:
+  push:
+    branches: [COM-60-reproducibility-conformance]
+    paths:
+      - 'nix/reproducibility-reference/split-project/**'
+      - 'nix/reproducibility-reference/split-reference.nix'
+      - '.github/workflows/reproducibility-split.yml'
+      - '.github/workflows/native-reference.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  conformance:
+    uses: ./.github/workflows/native-reference.yml
+    with:
+      package: split
+      recorder: update-split-deps
+      artifact-prefix: split

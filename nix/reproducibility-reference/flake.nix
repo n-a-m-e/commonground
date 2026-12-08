@@ -22,14 +22,19 @@
       };
       ktor = import ./ktor-reference.nix { inherit reference; };
       compose = pkgs.callPackage ./compose-reference.nix { inherit ktor; };
+      split = pkgs.callPackage ./split-reference.nix {
+        inherit gradle;
+        src = ./split-project;
+      };
     in {
       packages.${system} = {
         default = reference;
-        inherit reference ktor compose;
+        inherit reference ktor compose split;
         update-deps = reference.mitmCache.updateScript;
         update-ktor-deps = ktor.mitmCache.updateScript;
         update-compose-deps = compose.mitmCache.updateScript;
+        update-split-deps = split.mitmCache.updateScript;
       };
-      checks.${system} = { inherit reference ktor compose; };
+      checks.${system} = { inherit reference ktor compose split; };
     };
 }
