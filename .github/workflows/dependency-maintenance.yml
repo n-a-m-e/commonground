@@ -22,17 +22,21 @@ on:
       - 'nix/wasm-config.nix'
       - 'nix/wasm-tools.gradle.kts'
       - 'nix/check-locks.py'
+      - 'nix/verify-build.sh'
+      - 'nix/retry-nix-build.sh'
       - '.github/actions/setup-nix/action.yml'
       - 'flake.nix'
       - '.github/workflows/dependency-maintenance.yml'
   push:
-    branches: [main, COM-60-reproducibility-conformance]
+    branches: [main, COM-60-reproducibility-conformance, COM-60-module-layout]
     paths:
       - 'nix/update-locks.sh'
       - 'nix/update-npm-lock.sh'
       - 'nix/wasm-config.nix'
       - 'nix/wasm-tools.gradle.kts'
       - 'nix/check-locks.py'
+      - 'nix/verify-build.sh'
+      - 'nix/retry-nix-build.sh'
       - '.github/actions/setup-nix/action.yml'
       - 'flake.nix'
       - '.github/workflows/dependency-maintenance.yml'
@@ -61,8 +65,20 @@ jobs:
           grep -F 'Untracked build inputs' source-check.log
           git add -N gradle/maintenance-untracked-test.txt
           nix run .#update-locks --no-update-lock-file -- --check-source
+          if [[ -d core ]]; then
+            touch core/maintenance-untracked-test.txt
+            if nix run .#update-locks --no-update-lock-file -- --check-source > source-check.log 2>&1; then
+              echo "Untracked core build input was accepted" >&2
+              exit 1
+            fi
+            grep -F 'Untracked build inputs' source-check.log
+            git add -N core/maintenance-untracked-test.txt
+            nix run .#update-locks --no-update-lock-file -- --check-source
+          fi
   refresh:
-    if: github.event_name == 'workflow_dispatch' && inputs.target != 'split'
+    # One explicit pilot relock; remove this condition after candidate review.
+    if: >-
+      (github.event_name == 'workflow_dispatch' && inputs.target != 'split') || (github.event_name == 'push' && github.ref == 'refs/heads/COM-60-module-layout' && github.event.head_commit.message == 'COM-60: record module-layout dependency candidates')
     needs: source-selection
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -79,8 +95,8 @@ jobs:
           cache: read-only
       - name: Record candidate dependency locks
         env:
-          TARGET: ${{ inputs.target }}
-          GRADLE_ONLY: ${{ inputs.gradle_only }}
+          TARGET: ${{ github.event_name == 'push' && 'web' || inputs.target }}
+          GRADLE_ONLY: ${{ inputs.gradle_only || false }}
           REQUIRE_UNCHANGED: ${{ inputs.require_unchanged }}
           USE_BWRAP: '0'
         run: |

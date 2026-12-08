@@ -22,7 +22,7 @@ python3 nix/check-locks.py "$lock"
 ref="path:$PWD#$PACKAGE"
 deps="$ref.mitmCache"
 if [[ "$PACKAGE" != split ]]; then
-  nix build "$ref.npmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
+  bash nix/retry-nix-build.sh "$evidence/npm-dependencies.log" nix build "$ref.npmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
 fi
 # The application is never built or uploaded by this job.
 app_out=$(nix eval --raw --no-update-lock-file "$ref.outPath")
@@ -41,9 +41,9 @@ ref="path:$PWD#$PACKAGE"
 mkdir -p "$evidence"
 python3 nix/verify-outputs.py --package "$PACKAGE" --locks . --inputs-only > "$evidence/inputs.txt"
 # Prepare dependency closures without compiling the application.
-nix build "$ref.mitmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
+bash nix/retry-nix-build.sh "$evidence/maven-dependencies.log" nix build "$ref.mitmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
 if [[ "$PACKAGE" != split ]]; then
-  nix build "$ref.npmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
+  bash nix/retry-nix-build.sh "$evidence/npm-dependencies.log" nix build "$ref.npmCache" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
 fi
 bash nix/retry-nix-build.sh "$evidence/native-initial-build.log" nix build "$ref" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --print-build-logs
 nix build "$ref" --max-jobs 2 --no-link --no-update-lock-file --option sandbox true --rebuild --keep-failed --print-build-logs 2>&1 | tee "$evidence/rebuild.log"
@@ -60,7 +60,7 @@ tar -C "$out" -cf "$evidence/output.tar" .
 site)
     # Shared sandbox, catalogue and browser gate for committed or recorded locks.
     [[ "$PACKAGE" == web ]]
-    nix flake check --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs 2>&1 | tee "$evidence/flake-check.log"
+    bash nix/retry-nix-build.sh "$evidence/flake-check.log" nix flake check --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs
     web=$(nix build .#web --no-link --no-update-lock-file --print-out-paths)
     reference=$(nix build .#wasm-reference --no-link --no-update-lock-file --print-out-paths)
     nix hash path --type sha256 "$web" | tee "$evidence/web-nar.txt"

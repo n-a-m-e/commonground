@@ -5,7 +5,7 @@ log="${1:?Specify a log file}"
 shift
 test "$#" -gt 0
 mkdir -p "$(dirname "$log")"
-for attempt in 1 2 3; do
+for attempt in 1 2 3 4 5; do
     if "$@" 2>&1 | tee "$log"; then
         cp "$log" "$log.attempt-$attempt"
         exit 0
@@ -13,12 +13,13 @@ for attempt in 1 2 3; do
         status=$?
     fi
     cp "$log" "$log.attempt-$attempt"
-    if [[ "$attempt" == 3 ]] ||
+    if [[ "$attempt" == 5 ]] ||
        ! grep -Eq 'curl: \(22\) The requested URL returned error: 429' "$log" ||
        ! grep -Eq 'error: cannot download .* from any mirror' "$log" ||
        grep -Eqi 'hash mismatch|BUILD FAILED' "$log"; then
         exit "$status"
     fi
-    echo "Dependency download rate-limited; retrying after $((45 * attempt)) seconds." >&2
-    sleep "$((45 * attempt))"
+    delay=$((60 * (1 << (attempt - 1))))
+    echo "Dependency download rate-limited; retrying after $delay seconds." >&2
+    sleep "$delay"
 done

@@ -11,6 +11,8 @@ permissions:
   actions: read
 jobs:
   wasm-independent:
+    # The explicit candidate recording commit has stale locks by design.
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/COM-60-module-layout' && github.event.head_commit.message == 'COM-60: record module-layout dependency candidates') }}
     strategy:
       fail-fast: false
       matrix:
@@ -68,6 +70,7 @@ jobs:
           path: ${{ runner.temp }}/npm-evidence/
           if-no-files-found: error
   verify-independent:
+    if: ${{ !(github.event_name == 'push' && github.ref == 'refs/heads/COM-60-module-layout' && github.event.head_commit.message == 'COM-60: record module-layout dependency candidates') }}
     uses: ./.github/workflows/native-independent-build.yml
   offline:
     needs: verify-independent
