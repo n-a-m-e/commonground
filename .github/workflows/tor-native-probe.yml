@@ -1,0 +1,38 @@
+name: Isolated tor-kmp native conformance
+on:
+  workflow_dispatch:
+  push:
+    branches: [COM-60-tor-native-probe]
+    paths:
+      - 'nix/tor-native-probe.nix'
+      - 'nix/TorBridge.java'
+      - 'nix/verify-tor-native.sh'
+      - '.github/workflows/tor-native-probe.yml'
+      - 'flake.lock'
+permissions:
+  contents: read
+jobs:
+  native-linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: AndroidPoet/tor-kmp
+          ref: 991d6c0adef6a61d46f90848088fd748336cdcb4
+          path: upstream-tor
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+        with:
+          cache: read-only
+      - name: Build native source and exercise JNI offline
+        run: bash nix/verify-tor-native.sh upstream-tor "$RUNNER_TEMP/tor-evidence"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: tor-native-probe-evidence
+          path: ${{ runner.temp }}/tor-evidence/
+          if-no-files-found: error
