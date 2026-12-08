@@ -1,0 +1,125 @@
+name: COM-60 split Compose lock maintenance
+on:
+  push:
+    branches: [COM-60-reproducibility-conformance]
+    paths: ['.github/workflows/reproducibility-split-update.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+defaults:
+  run:
+    shell: bash
+    working-directory: nix/reproducibility-reference
+jobs:
+  update:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: unreviewed-split-candidate-locks
+          run-id: 47964879423
+          github-token: ${{ github.token }}
+          path: nix/reproducibility-reference
+      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - uses: Mic92/hestia@dfed9ced335d28978ba74e513939a10db1f71025
+        with:
+          version: v3.1.0
+          upstream-cache-filter: true
+          read-only: true
+      - name: Validate the exact baseline
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'ec8e1aaff0969faca875d2b6351f1280110be9c0d4715294ff4a93599a5a1228  flake.lock' 'da4d91195c003f8d1141c44be8297f7d38d4ffa60e8adfd2ace7aaa769f0a494  deps.json' | sha256sum -c -
+          out=$(nix build "path:$PWD#split" --no-link --no-update-lock-file --option sandbox true --print-build-logs --print-out-paths)
+          test "$(nix hash path --type sha256 "$out")" = 'sha256-G3Y/6n6Yl00fYoy13oxhwDX+li1oxfi85QjJZKnPsTo='
+          mkdir -p "$RUNNER_TEMP/update-evidence"
+          cp flake.lock "$RUNNER_TEMP/update-evidence/original-flake.lock"
+          cp deps.json "$RUNNER_TEMP/update-evidence/original-deps.json"
+      - name: Reject malformed dependency lock before compilation
+        run: |
+          set -euo pipefail
+          printf '{"!version":' > deps.json
+          log="$RUNNER_TEMP/update-evidence/malformed-lock.log"
+          if nix eval --raw "path:$PWD#split.mitmCache.drvPath" --no-update-lock-file > "$log" 2>&1; then
+            echo "Malformed dependency lock unexpectedly evaluated" >&2
+            exit 1
+          fi
+          cat "$log"
+          grep -Ei 'JSON|parse error' "$log"
+          cp "$RUNNER_TEMP/update-evidence/original-deps.json" deps.json
+      - name: Change only the Compose version catalogue entry
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path("split-project/gradle/libs.versions.toml")
+          t=p.read_text()
+          old='compose = "1.9.0"'
+          assert t.count(old)==1
+          p.write_text(t.replace(old,'compose = "1.9.1"'))
+          PY
+          git diff -- split-project/gradle/libs.versions.toml > "$RUNNER_TEMP/update-evidence/fixture-change.patch"
+          if nix build "path:$PWD#split" --no-link --no-update-lock-file --option sandbox true --print-build-logs > "$RUNNER_TEMP/update-evidence/stale-lock.log" 2>&1; then
+            echo "Stale dependency lock unexpectedly allowed changed dependency" >&2
+            exit 1
+          fi
+          grep -E 'org\.jetbrains\.compose[^[:space:]]*[: /-]1\.9\.1|compose[^[:space:]]*1\.9\.1' "$RUNNER_TEMP/update-evidence/stale-lock.log"
+          grep -Ei 'could not (find|resolve|download)|404|not found' "$RUNNER_TEMP/update-evidence/stale-lock.log"
+          if grep -Eq 'error: cannot download .* from any mirror' "$RUNNER_TEMP/update-evidence/stale-lock.log"; then exit 1; fi
+          cmp deps.json "$RUNNER_TEMP/update-evidence/original-deps.json"
+      - name: Explicitly record candidate for changed dependency
+        run: |
+          set -euo pipefail
+          nix flake archive --json --no-update-lock-file "path:$PWD" > "$RUNNER_TEMP/reference-inputs.json"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          nix build "path:$PWD#update-split-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
+          "$RUNNER_TEMP/gradle-updater"
+          python3 - <<'PY'
+          import json, os
+          before=json.load(open(os.environ["RUNNER_TEMP"]+"/update-evidence/original-deps.json"))
+          after=json.load(open("deps.json"))
+          group="https://repo.maven.apache.org/maven2"
+          old="org/jetbrains/compose/ui#ui-desktop/1.9.0"
+          new="org/jetbrains/compose/ui#ui-desktop/1.9.1"
+          assert old in before[group] and new not in before[group]
+          assert new in after[group] and "jar" in after[group][new]
+          assert before[group][old]["jar"] != after[group][new]["jar"]
+          assert before != after
+          PY
+          cmp flake.lock "$RUNNER_TEMP/update-evidence/original-flake.lock"
+          cp deps.json "$RUNNER_TEMP/update-evidence/updated-deps.json"
+          diff -u "$RUNNER_TEMP/update-evidence/original-deps.json" deps.json > "$RUNNER_TEMP/update-evidence/deps.diff" || test "$?" = 1
+          # A second explicit recording must give the same candidate bytes.
+          nix build "path:$PWD#update-split-deps" --no-update-lock-file --out-link "$RUNNER_TEMP/gradle-updater"
+          "$RUNNER_TEMP/gradle-updater"
+          cmp deps.json "$RUNNER_TEMP/update-evidence/updated-deps.json"
+      - name: Validate candidate in sandbox and force rebuild
+        run: |
+          set -euo pipefail
+          nix build "path:$PWD#split" --no-link --no-update-lock-file --option sandbox true --print-build-logs
+          nix build "path:$PWD#split" --no-link --no-update-lock-file --option sandbox true --rebuild --keep-failed --print-build-logs
+          out=$(nix build "path:$PWD#split" --no-link --no-update-lock-file --print-out-paths)
+          test -f "$out/server/lib/ktor-server-core-jvm-3.3.1.jar"
+          test -s "$out/rendered-previews/density-1.png"
+          test -s "$out/rendered-previews/density-2.png"
+          python3 - "$out/maven/example/client-jvm/1.0.0/client-jvm-1.0.0.pom" <<'PY'
+          import sys, xml.etree.ElementTree as ET
+          root=ET.parse(sys.argv[1]).getroot()
+          deps=[(d.findtext("{*}groupId"),d.findtext("{*}artifactId"),d.findtext("{*}version")) for d in root.findall(".//{*}dependency")]
+          assert any(g=="org.jetbrains.compose.ui" and a in ("ui","ui-desktop") and v=="1.9.1" for g,a,v in deps), deps
+          PY
+          nix hash path --type sha256 "$out" | tee "$RUNNER_TEMP/update-evidence/nar-hash.txt"
+          test "$(cat "$RUNNER_TEMP/update-evidence/nar-hash.txt")" != 'sha256-G3Y/6n6Yl00fYoy13oxhwDX+li1oxfi85QjJZKnPsTo='
+          cmp deps.json "$RUNNER_TEMP/update-evidence/updated-deps.json"
+          cmp flake.lock "$RUNNER_TEMP/update-evidence/original-flake.lock"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: split-compose-maintenance-evidence
+          path: ${{ runner.temp }}/update-evidence/
+          if-no-files-found: error
