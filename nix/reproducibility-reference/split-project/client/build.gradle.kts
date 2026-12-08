@@ -20,10 +20,14 @@ kotlin {
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
             implementation(libs.sqldelight.runtime)
+            implementation(libs.sqldelight.async.extensions)
         }
         commonTest.dependencies { implementation(kotlin("test")) }
         jvmMain.dependencies { implementation(libs.sqldelight.sqlite.driver) }
-        jvmTest.dependencies { implementation(compose.desktop.currentOs) }
+        jvmTest.dependencies {
+            implementation(compose.desktop.currentOs)
+            implementation(libs.coroutines)
+        }
     }
 }
 tasks.named<Test>("jvmTest") {
@@ -39,6 +43,7 @@ sqldelight {
     databases {
         create("ReferenceDatabase") {
             packageName.set("example.client.db")
+            generateAsync.set(true)
         }
     }
 }
