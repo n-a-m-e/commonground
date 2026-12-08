@@ -11,6 +11,7 @@ on:
       - 'nix/wasm-reference/**'
       - 'nix/update-npm-lock.sh'
       - 'nix/update-locks.sh'
+      - 'nix/check-maven-lock.py'
       - 'flake.nix'
       - '.github/workflows/reproducibility-wasm-cache.yml'
   workflow_dispatch:
@@ -38,9 +39,18 @@ jobs:
           mkdir -p "$evidence"
           sha256sum flake.lock gradle/libs.versions.toml nix/{compose-catalogue,wasm-reference}/{deps.json,npm/package-lock.json,npm/cache.hash} > "$evidence/inputs.txt"
           nix flake check --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs 2>&1 | tee "$evidence/flake-check.log"
-          # Require actual npm installation in both changed derivations.
-          for package in commonground-compose-catalogue commonground-wasm-reference-npm; do
-            grep -Fx "$package> > Task :kotlinWasmNpmInstall" "$evidence/flake-check.log"
+          # Require actual npm execution, even if an unchanged package was substituted.
+          for target in web wasm-reference; do
+            if [[ "$target" == web ]]; then
+              package=commonground-compose-catalogue
+            else
+              package=commonground-wasm-reference-npm
+            fi
+            task="$package> > Task :kotlinWasmNpmInstall"
+            if ! grep -Fx "$task" "$evidence/flake-check.log"; then
+              nix build ".#$target" --no-link --no-update-lock-file --option sandbox true --max-jobs 2 --rebuild --print-build-logs 2>&1 | tee "$evidence/$target-rebuild.log"
+              grep -Fx "$task" "$evidence/$target-rebuild.log"
+            fi
           done
           web=$(nix build .#web --no-link --no-update-lock-file --print-out-paths)
           reference=$(nix build .#wasm-reference --no-link --no-update-lock-file --print-out-paths)

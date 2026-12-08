@@ -84,7 +84,14 @@
         python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["lockfileVersion"] == 3; assert all(p.get("integrity","").startswith(("sha512-","sha256-")) and p["resolved"].startswith("https://registry.npmjs.org/") for p in d["packages"].values() if "resolved" in p and not p.get("link",False))' "$dir/package-lock.json"
         grep -Eq '^sha256-[A-Za-z0-9+/]{43}=$' "$dir/cache.hash"
       done
-      python -c 'import json,sys; [(_ for _ in ()).throw(ValueError(p)) for p in sys.argv[1:] if not any(not k.startswith("!") for k in json.load(open(p)))]' ${./nix/wasm-reference/deps.json} ${./nix/compose-catalogue/deps.json}
+      python ${./nix/check-maven-lock.py} ${./nix/wasm-reference/deps.json} ${./nix/compose-catalogue/deps.json} ${./nix/reproducibility-reference/deps.json}
+      # Regression: native recorder splits the host and the download path.
+      printf '%s\n' '{"!version":1,"https://nodejs.org":{"dist/v24/node":{"tar.gz":"test"}}}' > "$TMPDIR/forbidden.json"
+      if python ${./nix/check-maven-lock.py} "$TMPDIR/forbidden.json" > "$TMPDIR/rejected.log" 2>&1; then
+        echo "Unexpected Node.js download accepted" >&2
+        exit 1
+      fi
+      grep -F 'unexpected dependency repository: https://nodejs.org' "$TMPDIR/rejected.log"
       touch "$out"
     '';
     site = pkgs.runCommand "commonground-pages" { nativeBuildInputs = [ pkgs.python312 ]; inherit sourceRevision; } ''
@@ -130,6 +137,7 @@
         export WASM_TEMPLATE_SRC="${wasm-template.outPath}"
         export CG_WASM_CONFIG="${pkgs.callPackage ./nix/wasm-config.nix {}}"
         export CG_NPM_UPDATER="${./nix/update-npm-lock.sh}"
+        export CG_MAVEN_LOCK_CHECK="${./nix/check-maven-lock.py}"
         export NIX_SSL_CERT_FILE="''${NIX_SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
         exec bash ${./nix/update-locks.sh} "$@"
       '';

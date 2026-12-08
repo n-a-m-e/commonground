@@ -239,11 +239,6 @@
    "klib": "sha256-6qJeCdTjQD9U2hs4gEY0yB6w5ZHaq2LwLsRRHmNqisg="
   }
  },
- "https://nodejs.org": {
-  "dist/v24.22.1/node-v24.22.1-linux-x64": {
-   "tar.gz": "sha256-62co53xXajUWLBIsRcyt8iTYn/AKvI2uRswol8YALXw="
-  }
- },
  "https://plugins.gradle.org/m2": {
   "com/google/code/gson#gson-parent/2.11.0": {
    "pom": "sha256-issfO3Km8CaRasBzW62aqwKT1Sftt7NlMn3vE6k2e3o="
