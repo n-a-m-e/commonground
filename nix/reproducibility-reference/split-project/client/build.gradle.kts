@@ -2,6 +2,7 @@ plugins {
     alias(libs.plugins.kotlinMultiplatform)
     alias(libs.plugins.composeMultiplatform)
     alias(libs.plugins.composeCompiler)
+    alias(libs.plugins.sqldelight)
     `maven-publish`
 }
 
@@ -18,8 +19,10 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.ui)
+            implementation(libs.sqldelight.runtime)
         }
         commonTest.dependencies { implementation(kotlin("test")) }
+        jvmMain.dependencies { implementation(libs.sqldelight.sqlite.driver) }
         jvmTest.dependencies { implementation(compose.desktop.currentOs) }
     }
 }
@@ -30,4 +33,12 @@ tasks.named<Test>("jvmTest") {
 dependencies {
     "jvmTestRuntimeOnly"(platform(libs.junit.bom))
     "jvmTestRuntimeOnly"(libs.junit.launcher)
+}
+
+sqldelight {
+    databases {
+        create("ReferenceDatabase") {
+            packageName.set("example.client.db")
+        }
+    }
 }

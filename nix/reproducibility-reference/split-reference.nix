@@ -42,6 +42,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         "core/build/test-results/jvmTest/TEST-example.shared.PunctuationTest.xml": 1,
         "server/build/test-results/test/TEST-example.app.KtorReferenceTest.xml": 3,
         "client/build/test-results/jvmTest/TEST-example.shared.ComposeRenderTest.xml": 2,
+        "client/build/test-results/jvmTest/TEST-example.client.db.DatabaseTest.xml": 2,
     }
     for name, count in expected.items():
         suite = ET.parse(name).getroot()
@@ -50,7 +51,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     for density in (1, 2):
         p = Path("client/build/reference-renders") / f"density-{density}.png"
         assert p.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), p
-    print("Split reference: 7 executed tests (2 core, 3 Ktor, 2 Compose), 0 failures/errors/skips")
+    print("Split reference: 9 executed tests (2 core, 3 Ktor, 2 Compose, 2 SQLDelight), 0 failures/errors/skips")
     PY
   '';
   installPhase = ''
@@ -70,13 +71,14 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     test -f "$out/server/lib/ktor-server-netty-jvm-3.3.1.jar"
     jar tf "$out/archives/core/core-jvm-1.0.0.jar" | grep -Fx example/core/GreeterKt.class
     jar tf "$out/archives/client/client-jvm-1.0.0.jar" | grep -Fx example/shared/ReferenceCardKt.class
+    jar tf "$out/archives/client/client-jvm-1.0.0.jar" | grep -Fx example/client/db/ReferenceDatabase.class
     # Enforce actual installed server separation without excluding any dependencies.
     python3 - "$out/server/lib" <<'PY'
     import pathlib, sys, zipfile
     for p in pathlib.Path(sys.argv[1]).glob("*.jar"):
         with zipfile.ZipFile(p) as jar:
-            assert not any(n.startswith(("androidx/compose/", "org/jetbrains/skia/", "org/jetbrains/skiko/")) for n in jar.namelist()), p
-    print("Server distribution contains no Compose or Skia classes")
+            assert not any(n.startswith(("androidx/compose/", "org/jetbrains/skia/", "org/jetbrains/skiko/", "app/cash/sqldelight/", "org/sqlite/")) for n in jar.namelist()), p
+    print("Server distribution contains no Compose, Skia or client SQLite/SQLDelight classes")
     PY
     runHook postInstall
   '';

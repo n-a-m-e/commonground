@@ -1,0 +1,13 @@
+CREATE TABLE note (
+    id INTEGER NOT NULL PRIMARY KEY,
+    body TEXT NOT NULL
+);
+
+insertNote:
+INSERT INTO note(id, body) VALUES (?, ?);
+
+allNotes:
+SELECT * FROM note ORDER BY id;
+
+deleteNote:
+DELETE FROM note WHERE id = ?;
