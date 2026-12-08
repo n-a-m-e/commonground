@@ -16,7 +16,7 @@ let
   dist = "webApp/build/dist/wasmJs/productionExecutable";
   module = if reference then "reference" else "commonground";
   webTask = ":webApp:wasmJsBrowserDistribution";
-  testTasks = ":core:jvmTest :sqlProbe:wasmJsBrowserDistribution";
+  testTasks = ":core:jvmTest :sqlProbe:jvmTest :sqlProbe:wasmJsBrowserDistribution";
   recordingTasks = webTask + lib.optionalString (!reference) (" " + testTasks);
 in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   pname = if reference then "commonground-wasm-reference-npm" else if conformance then "commonground-web-conformance" else "commonground-compose-catalogue";
@@ -83,11 +83,16 @@ for name in ("commonground.catalogue.CatalogueModelTest", "commonground.model.Co
     assert int(suite.attrib["tests"]) == 4, (name, suite.attrib)
     assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
 print("Actual CommonGround core: 8 tests executed, no failures/errors/skips")
+suite = ET.parse("sqlProbe/build/test-results/jvmTest/TEST-commonground.probe.db.DatabaseTest.xml").getroot()
+assert int(suite.attrib["tests"]) == 3, suite.attrib
+assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
+print("SQLDelight JVM: 3 database tests passed")
 PY
       test -s sqlProbe/build/dist/wasmJs/productionExecutable/sqlprobe.mjs
       mkdir -p "$out/sql-probe"
       cp -r sqlProbe/build/dist/wasmJs/productionExecutable/. "$out/sql-probe/"
       printf '%s\n' '8 actual CommonGround core tests passed' > "$out/core-tests.txt"
+      printf '%s\n' '3 SQLDelight JVM database tests passed' > "$out/sql-jvm-tests.txt"
       python3 ${./prepare-sql-worker.py} ${sqlWorker} build/wasm/node_modules "$out/sql-probe"
       cp ${./sql-worker-LICENSE.txt} "$out/sql-probe/LICENSE-sqldelight.txt"
       printf '%s\n' 'SQLDelight 2.2.1 (Apache-2.0), commit fbfb075189298949e4e11a2559f272518903fe55; worker packaging adapted for local classic-script loading and relative Wasm URL.' > "$out/sql-probe/NOTICE-sqldelight.txt"
