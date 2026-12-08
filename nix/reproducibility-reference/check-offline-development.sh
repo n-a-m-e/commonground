@@ -86,4 +86,4 @@ for module in core client server; do
     done
 done
 cp client/build/reference-renders/*.png "$root/offline-evidence/"
-printf 'Offline Gradle development: seven tests and matching JAR/PNG bytes; no external networking.\n'
+printf 'Offline Gradle development: all required tests and matching JAR/PNG bytes; no external networking.\n'

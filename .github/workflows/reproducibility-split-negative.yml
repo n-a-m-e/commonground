@@ -1,4 +1,4 @@
-name: COM-60 split Compose dependency verification
+name: COM-60 split SQLDelight dependency verification
 on:
   push:
     branches: [COM-60-reproducibility-conformance]
@@ -10,18 +10,18 @@ permissions:
   contents: read
   actions: read
 jobs:
-  reject-compose:
+  reject-sqldelight:
     uses: ./.github/workflows/native-negative-dependencies.yml
     with:
-      producer-run: 47964879423
+      producer-run: 47976533426
       lock-artifact: unreviewed-split-candidate-locks
       flake-directory: nix/reproducibility-reference
       package: split
-      artifact-prefix: split-compose
+      artifact-prefix: split-sqldelight
       flake-sha256: ec8e1aaff0969faca875d2b6351f1280110be9c0d4715294ff4a93599a5a1228
-      deps-sha256: da4d91195c003f8d1141c44be8297f7d38d4ffa60e8adfd2ace7aaa769f0a494
-      expected-nar: sha256-G3Y/6n6Yl00fYoy13oxhwDX+li1oxfi85QjJZKnPsTo=
+      deps-sha256: 845f675d277d86fb9d677cbd17a00f6987e2b9cd40487d83fd6135e85b9feb2f
+      expected-nar: sha256-CDKjLfCZZFhgZScyBxzi4iUUWaDNRULQpNFkAEvyTkQ=
       dependency-group: https://repo.maven.apache.org/maven2
-      dependency-key: org/jetbrains/compose/ui#ui-desktop/1.9.0
-      dependency-hash: sha256-c5clOZPo1RLGE7dyOeIOUFLaghj2sLZMzeLDexS1QNw=
-      dependency-diagnostic: ui-desktop
+      dependency-key: app/cash/sqldelight#runtime-jvm/2.2.1
+      dependency-hash: sha256-WDv4XMkOa5t4Exw31RR5OjWIAXgul3kKx56Xy68Hu9E=
+      dependency-diagnostic: runtime-jvm-2.2.1
