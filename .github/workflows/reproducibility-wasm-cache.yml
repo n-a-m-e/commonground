@@ -1,9 +1,16 @@
-name: COM-60 Coroutines alignment candidate
+name: COM-60 native Wasm regression verification
 on:
   push:
     branches: [COM-60-reproducibility-conformance]
     paths:
+      - 'nix/wasm-build.nix'
+      - 'nix/wasm-tools.gradle.kts'
       - 'gradle/libs.versions.toml'
+      - 'nix/compose-catalogue/**'
+      - 'nix/wasm-reference/**'
+      - 'nix/update-npm-lock.sh'
+      - 'nix/update-locks.sh'
+      - 'flake.nix'
       - '.github/workflows/reproducibility-wasm-cache.yml'
   workflow_dispatch:
 permissions:
@@ -23,28 +30,7 @@ jobs:
           version: v3.1.0
           upstream-cache-filter: true
           read-only: true
-      - name: Record explicit web dependency candidate using native updater
-        env:
-          USE_BWRAP: '0'
-        run: |
-          set -euo pipefail
-          evidence="$RUNNER_TEMP/npm-evidence"
-          mkdir -p "$evidence"
-          # This temporary branch-only experiment is an explicit dependency update, not normal CI.
-          sha256sum flake.lock gradle/libs.versions.toml nix/reproducibility-reference/deps.json nix/wasm-reference/{deps.json,npm/package-lock.json,npm/cache.hash} > "$evidence/unchanged-inputs.txt"
-          nix run .#update-locks --no-update-lock-file -- web 2>&1 | tee "$evidence/record.log"
-          sha256sum -c "$evidence/unchanged-inputs.txt"
-          python3 - <<'PY'
-          import json, pathlib, tomllib
-          v=tomllib.loads(pathlib.Path('gradle/libs.versions.toml').read_text())['versions']['kotlinxCoroutines']
-          assert v == '1.10.2'
-          d=json.loads(pathlib.Path('nix/compose-catalogue/deps.json').read_text())
-          assert any(f'kotlinx-coroutines-core-wasm-js/{v}' in key for repo, entries in d.items() if isinstance(entries, dict) for key in entries), 'Expected Wasm Coroutines version missing from native manifest'
-          PY
-          git diff --exit-code HEAD -- . ':!nix/compose-catalogue/deps.json' ':!nix/compose-catalogue/npm/package-lock.json' ':!nix/compose-catalogue/npm/cache.hash'
-          git diff HEAD -- nix/compose-catalogue/deps.json nix/compose-catalogue/npm > "$evidence/candidate-locks.patch"
-          test -s "$evidence/candidate-locks.patch"
-      - name: Verify candidate native packages and browser distributions
+      - name: Verify adopted native packages and unchanged distributions
         run: |
           set -euo pipefail
           evidence="$RUNNER_TEMP/npm-evidence"
@@ -57,25 +43,18 @@ jobs:
           reference=$(nix build .#wasm-reference --no-link --no-update-lock-file --print-out-paths)
           nix hash path --type sha256 "$web" | tee "$evidence/web-nar.txt"
           nix hash path --type sha256 "$reference" | tee "$evidence/reference-nar.txt"
-          # A deliberate library version update may change the web bytes; the upstream reference must not change.
-          nix build .#web --no-link --no-update-lock-file --option sandbox true --rebuild --print-build-logs
-          test "$(nix hash path --type sha256 "$web")" = "$(cat "$evidence/web-nar.txt")"
+          test "$(cat "$evidence/web-nar.txt")" = "sha256-tFzhNUHXKMhZVAaujsjdhq8i6D3AqqGa6tUEt8wqhqw="
           test "$(cat "$evidence/reference-nar.txt")" = "sha256-t4trXL1YuMZRd/ASBmtwFKE3RiAV8CGsJLUOr2HaYv0="
           nix run .#review-dates --no-update-lock-file
           nix build .#site --no-update-lock-file --option sandbox true --out-link result-site
           nix run .#browser-smoke --no-update-lock-file -- result-site 2>&1 | tee "$evidence/site-browser.log"
           nix run .#browser-smoke --no-update-lock-file -- "$reference" 2>&1 | tee "$evidence/reference-browser.log"
           sha256sum -c "$evidence/inputs.txt"
-          sha256sum -c "$evidence/unchanged-inputs.txt"
-          git diff --exit-code HEAD -- . ':!nix/compose-catalogue/deps.json' ':!nix/compose-catalogue/npm/package-lock.json' ':!nix/compose-catalogue/npm/cache.hash'
-          git rev-parse HEAD > "$evidence/candidate-base.txt"
-          mkdir -p "$evidence/candidate/npm"
-          cp nix/compose-catalogue/deps.json "$evidence/candidate/"
-          cp nix/compose-catalogue/npm/{package-lock.json,cache.hash} "$evidence/candidate/npm/"
-          echo "Coroutines candidate verified locally on CI runner; explicit lock review required, no deployment"
+          git diff --exit-code HEAD
+          echo "Native Wasm regression: web npm task executed, expected distributions and browser checks passed"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: coroutines-alignment-candidate
+          name: native-wasm-regression-evidence
           path: ${{ runner.temp }}/npm-evidence/
           if-no-files-found: error

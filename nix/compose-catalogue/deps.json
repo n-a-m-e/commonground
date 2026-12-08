@@ -698,17 +698,17 @@
   "org/jetbrains/kotlin/plugin/serialization#org.jetbrains.kotlin.plugin.serialization.gradle.plugin/2.5.0": {
    "pom": "sha256-W8kqSF2fM48Wtb0lHuUZ/FCYtSO9ukKdy6QJ7Gdvwyc="
   },
-  "org/jetbrains/kotlinx#atomicfu-wasm-js/0.25.0": {
-   "module": "sha256-3pvYLgHdYcQ0Ps4+cg0zDEFQalPQfU3q6CY3FdCjIoc=",
-   "pom": "sha256-clJp3ZpvNowu06huLMcvzquZwSv8u7P8RskFFjZiMgw="
+  "org/jetbrains/kotlinx#atomicfu-wasm-js/0.26.1": {
+   "module": "sha256-9NXVCg+T+GwoNmtoYlb705Jjb6lf9g3Mt+f5kbBSBuU=",
+   "pom": "sha256-8NIh7rWYxanextpSJeUbYEs7J2qL1gsAasSUy65bOOs="
   },
   "org/jetbrains/kotlinx#atomicfu-wasm-js/0.28.0": {
    "module": "sha256-FU1jWKWKS0zFOaSs8OEeKMaVxeUzcjaMjyzLJQkeH0k=",
    "pom": "sha256-vTW3BOyiAtqyLkiCNPJdg+uuUtAtg0ZtApSYkY2iQIk="
   },
-  "org/jetbrains/kotlinx#atomicfu/0.25.0": {
-   "module": "sha256-2bmfAwOUVQg9wFpwYrVshdbylS/+9bbgUduTRwz1fe8=",
-   "pom": "sha256-ZWuYMBzr79h1K9oE4zr7pkgA4vBEshr+8eIXJIhXjGs="
+  "org/jetbrains/kotlinx#atomicfu/0.26.1": {
+   "module": "sha256-dqnVxmKZrX6xbrggKwYiDJ9AE0o9qyj17RAD/EiTLLA=",
+   "pom": "sha256-v7mgR6J3tzhCvZCwaN63D3B9CeS9MQHG9qGL1f7Pq38="
   },
   "org/jetbrains/kotlinx#atomicfu/0.28.0": {
    "module": "sha256-U1VoySkaPadwXEtAU16s7fhrJI31cKxSZpyQfUu4VYs=",
@@ -721,6 +721,9 @@
   "org/jetbrains/kotlinx#kotlinx-browser/0.5.0": {
    "module": "sha256-x4N0GbmT1yzN0Te0FRZzh7l0qfbKRFDn9JuBQ+Za86Y=",
    "pom": "sha256-ufuiXryFRH9SF9NHBll2ahP8/h2MXe3LJC6iKKEPTek="
+  },
+  "org/jetbrains/kotlinx#kotlinx-coroutines-bom/1.10.2": {
+   "pom": "sha256-+vDGU45T3cBJmmNmTY52PCFlgLLhjnIsy98bQxpq/iY="
   },
   "org/jetbrains/kotlinx#kotlinx-coroutines-bom/1.8.0": {
    "pom": "sha256-Ejnp2+E5fNWXE0KVayURvDrOe2QYQuQ3KgiNz6i5rVU="
@@ -737,9 +740,13 @@
    "module": "sha256-syGomeQNPONFcHqiz9qZg60NzGn+p0qbi/kGoWwc+Kk=",
    "pom": "sha256-GcSImUGzqgmL1XzGTwL5razGVNVxoSqVbeS1uxSMZJk="
   },
-  "org/jetbrains/kotlinx#kotlinx-coroutines-core-wasm-js/1.9.0": {
-   "module": "sha256-srZygT3a/hxFabZ/e7BTSJfS9sfUoEmQoMpYR44GCy4=",
-   "pom": "sha256-iOZoyrVHwEIwtyJePOjLqUMPSkamAvbQCBjZDdCyXsY="
+  "org/jetbrains/kotlinx#kotlinx-coroutines-core-wasm-js/1.10.2": {
+   "module": "sha256-cQCcTgOI6L3A73ZbAf5F1D11gclOIv1I/wa9Kzxg0Js=",
+   "pom": "sha256-GIXeSWCb4+9Gstg8pD9Xmay+jneUOj26NAu/AbkUJcI="
+  },
+  "org/jetbrains/kotlinx#kotlinx-coroutines-core/1.10.2": {
+   "module": "sha256-j+JUF35xGnzRijwG2CQvzpRfQcLMoT3BmzOuQqVDUBY=",
+   "pom": "sha256-UZ2lQACW80YqTa6AeDrQUEE9S8gex65T+udq7wzL7Uw="
   },
   "org/jetbrains/kotlinx#kotlinx-coroutines-core/1.8.0": {
    "module": "sha256-FE7s1TZd4+MNe0YibAWAUeOZVbXBieMfpMfP+5nWILo=",
@@ -776,8 +783,8 @@
    "module": "sha256-HPAiijWIcx1rrzvLvbCKMiUB9wQg1Q4pKrUB5V2Mz08=",
    "pom": "sha256-BaiftqSvoKHUB51YgsrTSaF/4IqYv5a30A0GplUh3H0="
   },
-  "org/jetbrains/kotlinx/atomicfu-wasm-js/0.25.0/atomicfu-wasm-js-0.25.0": {
-   "klib": "sha256-P9RWAB4hQ9aCqv22rV3X20usj57VkR9ULvdt4q0kUs8="
+  "org/jetbrains/kotlinx/atomicfu-wasm-js/0.26.1/atomicfu-wasm-js-0.26.1": {
+   "klib": "sha256-cAn6sp7Tdfdu1iFFcgVL+MBIRnSSw+BxITiMG7Rn9S0="
   },
   "org/jetbrains/kotlinx/atomicfu-wasm-js/0.28.0/atomicfu-wasm-js-0.28.0": {
    "klib": "sha256-QB0d9VL8WejV4gHxxRhGV7KIzr3Fq9vRUcaNkm0no3E="
@@ -785,8 +792,8 @@
   "org/jetbrains/kotlinx/kotlinx-browser-wasm-js/0.5.0/kotlinx-browser-wasm-js-0.5.0": {
    "klib": "sha256-ANVCIG//QUWFdKtzQegPE2KXQ69oYh3V03UM2DbKcOU="
   },
-  "org/jetbrains/kotlinx/kotlinx-coroutines-core-wasm-js/1.9.0/kotlinx-coroutines-core-wasm-js-1.9.0": {
-   "klib": "sha256-GmibphejKvit3Kh3wBRjL1kLCD0hatLuf3mPUrKTLtU="
+  "org/jetbrains/kotlinx/kotlinx-coroutines-core-wasm-js/1.10.2/kotlinx-coroutines-core-wasm-js-1.10.2": {
+   "klib": "sha256-vMa90Hs/4FKZ41s2ioJvI9sBmJm291sVgSvQGqstFm8="
   },
   "org/jetbrains/kotlinx/kotlinx-datetime-wasm-js/0.7.1/kotlinx-datetime-wasm-js-0.7.1": {
    "klib": "sha256-9lgC2x+UXVyPmc/tdkCNKFMHZ4cTLLt2dKxnJkbqqZo="
