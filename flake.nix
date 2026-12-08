@@ -144,14 +144,6 @@
     packages.${system} = {
       default = site;
       inherit site documentation split;
-      wasm-cache-experiment-web = pkgs.callPackage ./nix/reproducibility-reference/wasm-cache-experiment.nix {
-        package = composeCatalogue;
-        lockDir = ./nix/compose-catalogue/npm;
-      };
-      wasm-cache-experiment-reference = pkgs.callPackage ./nix/reproducibility-reference/wasm-cache-experiment.nix {
-        package = wasmReference;
-        lockDir = ./nix/wasm-reference/npm;
-      };
       update-split-deps = split.mitmCache.updateScript;
       catalogue-json = catalogueJson;
       web = composeCatalogue;

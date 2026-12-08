@@ -43,9 +43,7 @@ in stdenvNoCC.mkDerivation (finalAttrs: {
     export CG_BINARYEN="${binaryen}/bin/wasm-opt"
     "$CG_BINARYEN" --version
     export CG_OFFLINE_NPM=1
-    export npm_config_cache="$(mktemp -d)"
-    cp -r ${npmCache}/. "$npm_config_cache/"
-    chmod -R u+w "$npm_config_cache"
+    export npm_config_cache="${npmCache}"
     export npm_config_offline=true npm_config_audit=false npm_config_fund=false npm_config_ignore_scripts=true
     export npm_config_update_notifier=false
     npm --version
