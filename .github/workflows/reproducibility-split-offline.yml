@@ -1,6 +1,11 @@
 name: COM-60 ordinary offline Gradle development
 on:
   workflow_call:
+    inputs:
+      lock-artifact:
+        description: Optional candidate manifest artifact from this maintenance run
+        type: string
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -16,8 +21,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.lock-artifact != ''
         with:
-          name: split-input-locks
+          name: ${{ inputs.lock-artifact }}
           path: nix/reproducibility-reference
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:

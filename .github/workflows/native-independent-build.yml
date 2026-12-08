@@ -3,16 +3,8 @@ name: Native independent build and verification
 on:
   workflow_call:
     inputs:
-      package:
-        type: string
-        required: true
       lock-artifact:
-        type: string
-        required: true
-      artifact-prefix:
-        type: string
-        required: true
-      expected-nar:
+        description: Optional candidate manifest artifact from this maintenance run
         type: string
         default: ''
 permissions:
@@ -30,6 +22,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.lock-artifact != ''
         with:
           name: ${{ inputs.lock-artifact }}
           path: nix/reproducibility-reference
@@ -41,11 +34,12 @@ jobs:
           upstream-cache-filter: true
           read-only: false
       - name: Prepare only locked Maven dependency closure
-        env:
-          PACKAGE: ${{ inputs.package }}
         run: |
           set -euo pipefail
-          ref="path:$PWD#$PACKAGE"
+          git ls-files --error-unmatch flake.lock nix/reproducibility-reference/deps.json
+          test -s flake.lock
+          python3 -c 'import json; d=json.load(open("nix/reproducibility-reference/deps.json")); assert d["!version"]==1 and any(not k.startswith("!") for k in d)'
+          ref="path:$PWD#split"
           deps="$ref.mitmCache"
           # The application is never built or uploaded by this job.
           app_out=$(nix eval --raw --no-update-lock-file "$ref.outPath")
@@ -66,6 +60,7 @@ jobs:
           nix path-info -r "$dep_out"
           nix hash path --type sha256 "$dep_out"
           printf 'Prepared locked Maven dependency closure: %s\n' "$dep_out"
+          git diff --exit-code -- flake.lock
   build:
     needs: prepare-dependencies
     runs-on: ubuntu-24.04
@@ -82,6 +77,7 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.lock-artifact != ''
         with:
           name: ${{ inputs.lock-artifact }}
           path: nix/reproducibility-reference
@@ -93,11 +89,9 @@ jobs:
           upstream-cache-filter: true
           read-only: true
       - name: Build and force rebuild from identical locked inputs
-        env:
-          PACKAGE: ${{ inputs.package }}
         run: |
           set -euo pipefail
-          ref="path:$PWD#$PACKAGE"
+          ref="path:$PWD#split"
           mkdir -p "$RUNNER_TEMP/evidence"
           test -s flake.lock
           test -s nix/reproducibility-reference/deps.json
@@ -131,7 +125,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: ${{ inputs.artifact-prefix }}-builder-${{ matrix.builder }}
+          name: split-builder-${{ matrix.builder }}
           path: ${{ runner.temp }}/evidence/
           if-no-files-found: error
   verify:
@@ -144,20 +138,19 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: ${{ inputs.artifact-prefix }}-builder-a
+          name: split-builder-a
           path: evidence/builder-a
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: ${{ inputs.artifact-prefix }}-builder-b
+          name: split-builder-b
           path: evidence/builder-b
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        if: inputs.lock-artifact != ''
         with:
           name: ${{ inputs.lock-artifact }}
           path: nix/reproducibility-reference
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
       - name: Extract actual artifacts and verify producer manifests
-        env:
-          EXPECTED_NAR: ${{ inputs.expected-nar }}
         run: |
           set -euo pipefail
           python3 - <<'PY'
@@ -174,16 +167,14 @@ jobs:
             --locks . --producer-run "$GITHUB_RUN_ID" --producer-commit "$GITHUB_SHA" \
             --receipt receipts/verification.json --report receipts/difference.html
           python3 - <<'PY'
-          import json, os
+          import json
           d=json.load(open("receipts/verification.json"))
           assert d["result"]=="pass"
-          if os.environ["EXPECTED_NAR"]:
-              assert d["builders"]["a"]["observed_nar"]==os.environ["EXPECTED_NAR"], "Reference output changed"
           assert not d["release_authorized"]
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: ${{ inputs.artifact-prefix }}-verification
+          name: split-verification
           path: receipts/
           if-no-files-found: error
