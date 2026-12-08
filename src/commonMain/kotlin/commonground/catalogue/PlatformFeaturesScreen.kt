@@ -16,14 +16,16 @@ fun PlatformFeaturesScreen(
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
 ) {
-    var query by remember { mutableStateOf("") }
-    var goal by remember { mutableStateOf<String?>(null) }
-    var beneficiary by remember { mutableStateOf<String?>(null) }
-    var decision by remember { mutableStateOf<String?>(null) }
-    var delivery by remember { mutableStateOf<String?>(null) }
-    var expanded by remember { mutableStateOf(setOf<String>()) }
-    var detailId by remember { mutableStateOf<String?>(null) }
-    val results = remember(snapshot, query, goal, beneficiary, decision, delivery) {
+    val model = remember(snapshot) { FeatureCatalogueViewModel(snapshot) }
+    val state by model.state.collectAsState()
+    val query = state.query
+    val goal = state.goal
+    val beneficiary = state.beneficiary
+    val decision = state.decision
+    val delivery = state.delivery
+    val expanded = state.expanded
+    val detailId = state.detailId
+    val results = remember(snapshot, state.query, state.goal, state.beneficiary, state.decision, state.delivery) {
         snapshot.filteredFeatures(query, goal, beneficiary, decision, delivery)
     }
     val uri = LocalUriHandler.current
@@ -44,22 +46,29 @@ fun PlatformFeaturesScreen(
         }
         item {
             OutlinedTextField(
-                value = query, onValueChange = { query = it },
+                value = query, onValueChange = model::search,
                 label = { Text("Search features") },
                 singleLine = true, modifier = Modifier.fillMaxWidth(),
             )
         }
         item {
-            CatalogueFilter("Goal", goal, snapshot.goals.map { it.id to it.title }) { goal = it }
-            CatalogueFilter("Benefits", beneficiary, listOf("User" to "User", "Operator" to "Platform operator", "Both" to "Both")) { beneficiary = it }
-            CatalogueFilter("Decision", decision, snapshot.features.map { it.status }.distinct().sorted().map { it to it }) { decision = it }
-            CatalogueFilter("Delivery", delivery, snapshot.features.map { it.delivery }.distinct().sorted().map { it to it }) { delivery = it }
+            val definitions = listOf(
+                FilterDefinition(CatalogueFilterField.Goal, "Goal", goal, snapshot.goals.map { it.id to it.title }),
+                FilterDefinition(CatalogueFilterField.Beneficiary, "Benefits", beneficiary, listOf("User" to "User", "Operator" to "Platform operator", "Both" to "Both")),
+                FilterDefinition(CatalogueFilterField.Decision, "Decision", decision, snapshot.features.map { it.status }.distinct().sorted().map { it to it }),
+                FilterDefinition(CatalogueFilterField.Delivery, "Delivery", delivery, snapshot.features.map { it.delivery }.distinct().sorted().map { it to it }),
+            )
+            definitions.forEach { definition ->
+                CatalogueFilter(definition.label, definition.selected, definition.options) {
+                    model.filter(definition.field, it)
+                }
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = {
-                    query = ""; goal = null; beneficiary = null; decision = null; delivery = null; expanded = emptySet()
+                    model.reset()
                 }) { Text("Reset filters") }
                 TextButton(onClick = {
-                    expanded = if (results.all { it.id in expanded }) emptySet() else results.map { it.id }.toSet()
+                    model.toggleAll(results.map { it.id }.toSet())
                 }, enabled = results.isNotEmpty()) { Text(if (results.isNotEmpty() && results.all { it.id in expanded }) "Collapse all" else "Expand all") }
             }
             Text("${results.size} of ${snapshot.features.size} features · ${snapshot.goals.size} goals",
@@ -74,21 +83,21 @@ fun PlatformFeaturesScreen(
                     Text("Benefits: ${if (feature.beneficiary == "Operator") "Platform operator" else feature.beneficiary}")
                     Text("${feature.status} · ${feature.delivery}", style = MaterialTheme.typography.labelLarge)
                     TextButton(onClick = {
-                        expanded = if (feature.id in expanded) expanded - feature.id else expanded + feature.id
+                        model.toggle(feature.id)
                     }) { Text(if (feature.id in expanded) "Hide details" else "Technical details and comparisons") }
                     if (feature.id in expanded) {
                         HorizontalDivider()
                         Text("Technical approach", style = MaterialTheme.typography.titleSmall)
                         Text(feature.approach.ifBlank { "Not yet documented." })
                         RelatedRecords("Contributes to", feature.goals, snapshot) { goal = it }
-                        RelatedRecords("Shared components", feature.uses, snapshot) { detailId = it }
-                        RelatedRecords("Dependencies", feature.dependsOn, snapshot) { detailId = it }
-                        RelatedRecords("Requirements", feature.requires, snapshot) { detailId = it }
+                        RelatedRecords("Shared components", feature.uses, snapshot) { model.showDetail(it) }
+                        RelatedRecords("Dependencies", feature.dependsOn, snapshot) { model.showDetail(it) }
+                        RelatedRecords("Requirements", feature.requires, snapshot) { model.showDetail(it) }
                         if (feature.comparedWith.isNotEmpty()) {
                             Text("Comparison references", style = MaterialTheme.typography.titleSmall)
                             Text("Reference candidates only. A link does not establish equivalent functionality or superiority.",
                                 style = MaterialTheme.typography.bodySmall)
-                            RelatedRecords("", feature.comparedWith, snapshot) { detailId = it }
+                            RelatedRecords("", feature.comparedWith, snapshot) { model.showDetail(it) }
                         }
                         Text("Record: ${feature.id} · ${feature.reviewState} · ${feature.reviewedOn}",
                             style = MaterialTheme.typography.bodySmall)
@@ -108,7 +117,7 @@ fun PlatformFeaturesScreen(
     val detail = detailId?.let { snapshot.byId[it] }
     if (detail != null) {
         AlertDialog(
-            onDismissRequest = { detailId = null },
+            onDismissRequest = { model.showDetail(null) },
             title = { Text(detail.title) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -129,10 +138,14 @@ fun PlatformFeaturesScreen(
                     Text("${related.size} linked features", style = MaterialTheme.typography.bodySmall)
                 }
             },
-            confirmButton = { TextButton(onClick = { detailId = null }) { Text("Close") } },
+            confirmButton = { TextButton(onClick = { model.showDetail(null) }) { Text("Close") } },
         )
     }
 }
+
+private data class FilterDefinition(
+    val field: CatalogueFilterField, val label: String, val selected: String?, val options: List<Pair<String, String>>,
+)
 
 @Composable
 private fun CatalogueFilter(
