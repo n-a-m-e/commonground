@@ -42,12 +42,10 @@ jobs:
           from pathlib import Path
           d=json.loads(Path("nix/reproducibility-reference/deps.json").read_text())
           assert d["!version"] == 1
-          # Temporary bootstrap only: the original sentinel predates lock adoption.
-          # Never silently replace a malformed, missing or stale committed manifest.
-          sentinel = d == {"!version": 1}
-          assert sentinel or any(not k.startswith("!") for k in d), "Invalid dependency manifest"
-          record = sentinel or os.environ.get("REFRESH") == "true"
-          print("Bootstrap or explicit maintenance" if record else "Using committed dependency manifest; no recording")
+          # Missing, empty or stale locks must not trigger automatic regeneration.
+          assert any(not k.startswith("!") for k in d), "Empty dependency manifest"
+          record = os.environ.get("REFRESH") == "true"
+          print("Explicit maintenance" if record else "Using committed dependency manifest; no recording")
           with open(os.environ["GITHUB_OUTPUT"], "a") as out:
               out.write(f"record={str(record).lower()}\n")
           PY
