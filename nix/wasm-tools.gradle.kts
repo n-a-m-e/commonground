@@ -30,9 +30,6 @@ if (cgBinaryen != null) {
 }
 val cgOfflineNpm = System.getenv("CG_OFFLINE_NPM") != null
 if (cgOfflineNpm) {
-    tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinNpmInstallTask>().configureEach {
-        args.addAll(listOf("--offline", "--ignore-scripts", "--no-audit", "--no-fund"))
-    }
     // Fail rather than accidentally reintroducing the separate Webpack/Karma toolchain.
     allprojects {
         tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinToolingSetupTask>().configureEach {
