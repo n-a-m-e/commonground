@@ -109,17 +109,31 @@ jobs:
           TEST_CASE: ${{ matrix.case }}
           PACKAGE: ${{ inputs.package }}
           DIAGNOSTIC: ${{ inputs.dependency-diagnostic }}
+          DEPENDENCY_HASH: ${{ inputs.dependency-hash }}
         run: |
           set -euo pipefail
+          # A wrong hash changes the fixed-output store path, so Hestia
+          # cannot substitute the previously verified JAR at that path.
+          # Retry only external rate limiting, never a functional failure.
           log="$RUNNER_TEMP/negative-evidence/negative.log"
-          if nix build "path:$PWD#$PACKAGE" --no-link --no-update-lock-file --max-jobs 2 --option sandbox true --print-build-logs > "$log" 2>&1; then
-            echo "Invalid dependency input unexpectedly built" >&2
-            exit 1
-          fi
+          for attempt in 1 2 3; do
+            if nix build "path:$PWD#$PACKAGE" --no-link --no-update-lock-file --max-jobs 2 --option sandbox true --print-build-logs > "$log" 2>&1; then
+              echo "Invalid dependency input unexpectedly built" >&2
+              exit 1
+            fi
+            cp "$log" "$RUNNER_TEMP/negative-evidence/attempt-$attempt.log"
+            if [[ "$attempt" != 3 ]] && grep -Eq 'curl: \(22\) The requested URL returned error: 429' "$log" && grep -Eq 'error: cannot download .* from any mirror' "$log" && ! grep -Eqi 'hash mismatch|BUILD FAILED' "$log"; then
+              sleep "$((45 * attempt))"
+            else
+              break
+            fi
+          done
           tail -n 100 "$log"
           grep -F "$DIAGNOSTIC" "$log"
           if [[ "$TEST_CASE" == tampered ]]; then
-            grep -Ei 'hash mismatch' "$log"
+            grep -Ei 'hash mismatch in fixed-output derivation' "$log" | grep -F "$DIAGNOSTIC"
+            grep -E 'specified:[[:space:]]+sha256-47DEQpj8HBSa\+/TImW\+5JCeuQeRkm5NMpJWZG3hSuFU=' "$log"
+            grep -E 'got:[[:space:]]+' "$log" | grep -F "$DEPENDENCY_HASH"
           else
             grep -Ei 'could not (find|resolve|download)|404|not found' "$log"
             # A remote download outage is not proof of missing-lock rejection.

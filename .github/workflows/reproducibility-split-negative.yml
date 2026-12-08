@@ -4,6 +4,7 @@ on:
     branches: [COM-60-reproducibility-conformance]
     paths:
       - '.github/workflows/reproducibility-split-negative.yml'
+      - '.github/workflows/native-negative-dependencies.yml'
   workflow_dispatch:
 permissions:
   contents: read
