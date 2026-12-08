@@ -53,4 +53,61 @@ class DatabaseTest {
             Files.deleteIfExists(dir)
         }
     }
+    @Test
+    fun migratesVersionOneDatabaseAndPreservesData() {
+        assertEquals(2L, ReferenceDatabase.Schema.version)
+        val dir = Files.createTempDirectory("reference-migration")
+        val file = dir.resolve("reference.db")
+        val url = "jdbc:sqlite:$file"
+        try {
+            // Recreate the previously verified v1 schema and stored data.
+            val old = JdbcSqliteDriver(url)
+            try {
+                old.execute(null, "CREATE TABLE note (id INTEGER NOT NULL PRIMARY KEY, body TEXT NOT NULL)", 0)
+                old.execute(null, "INSERT INTO note VALUES (7, 'legacy note')", 0)
+                old.execute(null, "PRAGMA user_version = 1", 0)
+            } finally {
+                old.close()
+            }
+
+            // Native SQLDelight driver handles PRAGMA user_version and migration.
+            val upgraded = JdbcSqliteDriver(url, schema = ReferenceDatabase.Schema)
+            try {
+                val queries = ReferenceDatabase(upgraded).noteQueries
+                val legacy = queries.allNotes().executeAsOne()
+                assertEquals(7L, legacy.id)
+                assertEquals("legacy note", legacy.body)
+                assertEquals(0L, legacy.archived)
+                queries.archiveNote(7)
+                queries.insertNote(8, "new note")
+                assertEquals(listOf(1L, 0L), queries.allNotes().executeAsList().map { it.archived })
+            } finally {
+                upgraded.close()
+            }
+
+            // Opening again must not rerun the ALTER TABLE migration.
+            val reopened = JdbcSqliteDriver(url, schema = ReferenceDatabase.Schema)
+            try {
+                val notes = ReferenceDatabase(reopened).noteQueries.allNotes().executeAsList()
+                assertEquals(listOf("legacy note", "new note"), notes.map { it.body })
+                assertEquals(listOf(1L, 0L), notes.map { it.archived })
+            } finally {
+                reopened.close()
+            }
+
+            // The current fresh schema must have the same column default.
+            val fresh = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
+            try {
+                ReferenceDatabase.Schema.create(fresh)
+                val queries = ReferenceDatabase(fresh).noteQueries
+                queries.insertNote(1, "fresh")
+                assertEquals(0L, queries.allNotes().executeAsOne().archived)
+            } finally {
+                fresh.close()
+            }
+        } finally {
+            Files.deleteIfExists(file)
+            Files.deleteIfExists(dir)
+        }
+    }
 }

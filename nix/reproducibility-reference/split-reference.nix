@@ -42,7 +42,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
         "core/build/test-results/jvmTest/TEST-example.shared.PunctuationTest.xml": 1,
         "server/build/test-results/test/TEST-example.app.KtorReferenceTest.xml": 3,
         "client/build/test-results/jvmTest/TEST-example.shared.ComposeRenderTest.xml": 2,
-        "client/build/test-results/jvmTest/TEST-example.client.db.DatabaseTest.xml": 2,
+        "client/build/test-results/jvmTest/TEST-example.client.db.DatabaseTest.xml": 3,
     }
     for name, count in expected.items():
         suite = ET.parse(name).getroot()
@@ -51,7 +51,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     for density in (1, 2):
         p = Path("client/build/reference-renders") / f"density-{density}.png"
         assert p.read_bytes().startswith(b"\x89PNG\r\n\x1a\n"), p
-    print("Split reference: 9 executed tests (2 core, 3 Ktor, 2 Compose, 2 SQLDelight), 0 failures/errors/skips")
+    print("Split reference: 10 executed tests (2 core, 3 Ktor, 2 Compose, 3 SQLDelight), 0 failures/errors/skips")
     PY
   '';
   installPhase = ''
