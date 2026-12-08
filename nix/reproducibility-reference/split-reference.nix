@@ -15,7 +15,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     libxrandr libxcursor libxfixes
   ];
   mitmCache = gradle.fetchDeps { pkg = finalAttrs.finalPackage; data = ./deps.json; };
-  gradleBuildTask = "assemble :server:installDist :core:publishToMavenLocal :client:publishToMavenLocal";
+  gradleBuildTask = "assemble :server:installDist";
   gradleCheckTask = "check";
   gradleUpdateTask = finalAttrs.gradleBuildTask + " " + finalAttrs.gradleCheckTask;
   doCheck = true;
@@ -28,8 +28,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   ];
   preBuild = ''
     export HOME="$TMPDIR/home"
-    mkdir -p "$HOME" "$TMPDIR/maven"
-    gradleFlagsArray+=("-Dmaven.repo.local=$TMPDIR/maven")
+    mkdir -p "$HOME"
     if [ "''${IN_GRADLE_UPDATE_DEPS:-0}" != 1 ]; then
       python3 -c 'import json,sys; assert any(not k.startswith("!") for k in json.load(open(sys.argv[1]))), "Unrecorded dependency manifest"' ${./deps.json}
     fi
@@ -60,15 +59,11 @@ stdenvNoCC.mkDerivation (finalAttrs: {
   '';
   installPhase = ''
     runHook preInstall
-    mkdir -p "$out/server" "$out/archives"/{server,core,client} "$out/maven/example" "$out/rendered-previews"
+    mkdir -p "$out/server" "$out/archives"/{server,core,client} "$out/rendered-previews"
     cp -r server/build/install/server/. "$out/server/"
     cp server/build/distributions/* "$out/archives/server/"
     for module in server core client; do
       cp "$module"/build/libs/*.jar "$out/archives/$module/"
-    done
-    for module in core core-jvm client client-jvm; do
-      mkdir -p "$out/maven/example/$module"
-      cp -r "$TMPDIR/maven/example/$module/1.0.0" "$out/maven/example/$module/"
     done
     cp client/build/reference-renders/density-{1,2}.png "$out/rendered-previews/"
     test "$(java -cp "$out/server/lib/*" example.app.MainKt)" = "Hello, Nix!"
