@@ -24,7 +24,7 @@ jobs:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: unreviewed-split-candidate-locks
-          run-id: 47976533426
+          run-id: 47981316653
           github-token: ${{ github.token }}
           path: nix/reproducibility-reference
       - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
@@ -41,7 +41,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/offline-evidence" "$RUNNER_TEMP/offline-project" "$RUNNER_TEMP/offline-home" "$RUNNER_TEMP/offline-tmp"
           nix build "$ref.mitmCache" --no-link --no-update-lock-file --max-jobs 2 --option sandbox true --print-build-logs
           baseline=$(nix build "$ref" --no-link --no-update-lock-file --max-jobs 2 --option sandbox true --print-out-paths)
-          test "$(nix hash path --type sha256 "$baseline")" = 'sha256-CDKjLfCZZFhgZScyBxzi4iUUWaDNRULQpNFkAEvyTkQ='
+          test "$(nix hash path --type sha256 "$baseline")" = 'sha256-c9RF8740uMuc2V9/9E25xYryXvb2hPMT99n6GWPV2y8='
           printf '%s\n' "$baseline" > "$RUNNER_TEMP/offline-evidence/baseline-path.txt"
           nix print-dev-env "$ref" --no-update-lock-file > "$RUNNER_TEMP/offline-env.sh"
           cp -r split-project/. "$RUNNER_TEMP/offline-project/"

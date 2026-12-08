@@ -1,10 +1,6 @@
-name: COM-60 native Ktor reference
+# Historical conformance experiment; use its recorded source revision and matching lock evidence.
+name: COM-60 native Ktor reference (historical)
 on:
-  push:
-    branches: [COM-60-reproducibility-conformance]
-    paths:
-      - 'nix/reproducibility-reference/ktor-reference.nix'
-      - '.github/workflows/reproducibility-ktor.yml'
   workflow_dispatch:
 permissions:
   contents: read

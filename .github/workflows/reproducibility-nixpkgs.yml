@@ -1,16 +1,6 @@
-name: COM-60 native Nixpkgs Kotlin reference
+# Historical conformance experiment; use its recorded source revision and matching lock evidence.
+name: COM-60 native Nixpkgs Kotlin reference (historical)
 on:
-  push:
-    branches: [COM-60-reproducibility-conformance]
-    paths:
-      - 'nix/reproducibility-reference/flake.nix'
-      - 'nix/reproducibility-reference/flake.lock'
-      - 'nix/reproducibility-reference/package.nix'
-      - 'nix/reproducibility-reference/deps.json'
-      - 'nix/reproducibility-reference/verify-outputs.py'
-      - '.github/workflows/native-independent-build.yml'
-      - '.github/workflows/native-reference.yml'
-      - '.github/workflows/reproducibility-nixpkgs.yml'
   workflow_dispatch:
 permissions:
   contents: read

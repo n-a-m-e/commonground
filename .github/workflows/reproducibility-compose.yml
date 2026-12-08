@@ -1,10 +1,6 @@
-name: COM-60 native Compose reference
+# Historical conformance experiment; use its recorded source revision and matching lock evidence.
+name: COM-60 native Compose reference (historical)
 on:
-  push:
-    branches: [COM-60-reproducibility-conformance]
-    paths:
-      - 'nix/reproducibility-reference/compose-reference.nix'
-      - '.github/workflows/reproducibility-compose.yml'
   workflow_dispatch:
 permissions:
   contents: read

@@ -1,8 +1,6 @@
-name: COM-60 native Gradle negative dependency tests
+# Historical conformance experiment; use its recorded source revision and matching lock evidence.
+name: COM-60 native Gradle negative dependency tests (historical)
 on:
-  push:
-    branches: [COM-60-reproducibility-conformance]
-    paths: ['.github/workflows/reproducibility-negative.yml']
   workflow_dispatch:
 permissions:
   contents: read

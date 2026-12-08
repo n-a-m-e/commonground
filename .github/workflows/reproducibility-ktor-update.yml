@@ -1,8 +1,6 @@
-name: COM-60 Ktor controlled dependency change
+# Historical conformance experiment; use its recorded source revision and matching lock evidence.
+name: COM-60 Ktor controlled dependency change (historical)
 on:
-  push:
-    branches: [COM-60-reproducibility-conformance]
-    paths: ['.github/workflows/reproducibility-ktor-update.yml']
   workflow_dispatch:
 permissions:
   contents: read
