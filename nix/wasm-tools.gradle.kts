@@ -37,3 +37,26 @@ if (cgOfflineNpm) {
         }
     }
 }
+
+// Diagnostic hashes from the actual Kotlin linker and Binaryen tasks.
+// Preserve raw bytes; never normalise or remove sections to force equality.
+allprojects {
+    tasks.configureEach {
+        if (name == "compileProductionExecutableKotlinWasmJs" ||
+            name == "compileProductionExecutableKotlinWasmJsOptimize") {
+            doLast {
+                val digest = java.security.MessageDigest.getInstance("SHA-256")
+                val files = outputs.files.files.flatMap { output ->
+                    if (output.isDirectory) output.walkTopDown().filter { it.isFile }.toList()
+                    else listOf(output).filter { it.isFile }
+                }.distinct().filter { it.extension in setOf("wasm", "mjs", "js", "map") }
+                    .sortedBy { it.relativeTo(rootProject.projectDir).invariantSeparatorsPath }
+                check(files.any { it.extension == "wasm" }) { "No Wasm output for $path" }
+                files.forEach { file ->
+                    val hash = digest.digest(file.readBytes()).joinToString("") { "%02x".format(it) }
+                    println("CG-WASM-STAGE $path $hash " + file.relativeTo(rootProject.projectDir).invariantSeparatorsPath)
+                }
+            }
+        }
+    }
+}
