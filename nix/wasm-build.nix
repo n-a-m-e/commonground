@@ -69,6 +69,13 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   installPhase = ''
     runHook preInstall
     cmp kotlin-js-store/wasm/package-lock.json "${npmLock}"
+    mkdir -p "$TMPDIR/importmap-tests"
+    cp ${./canonical-importmap.py} "$TMPDIR/importmap-tests/canonical-importmap.py"
+    cp ${./test-canonical-importmap.py} "$TMPDIR/importmap-tests/test-canonical-importmap.py"
+    python3 "$TMPDIR/importmap-tests/test-canonical-importmap.py"
+    # Kotlin emits import maps using an unspecified map iteration order.
+    # Canonicalise only the parsed import mapping before assembling the output.
+    python3 ${./canonical-importmap.py} ${if conformance then "sqlProbe/build/dist/wasmJs/productionExecutable" else dist}/importmap-loader.js
     mkdir -p "$out"
     ${lib.optionalString (!conformance) ''
       test -s ${dist}/index.html
