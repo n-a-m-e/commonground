@@ -105,6 +105,8 @@
       scope = "all";
       dependencyCache = workspaceWeb.mitmCache;
     };
+    # Temporary comparison of the actual web app, using the same package recipe.
+    webpackWeb = recordingPackage.override { webpack = true; };
     webConformance = recordingPackage.override {
       conformance = true;
       dependencyCache = recordingPackage.mitmCache;
@@ -215,6 +217,8 @@
       matrix-candidate = matrixCandidate;
       workspace-deps-update = workspaceWeb.mitmCache.updateScript;
       workspace-web = workspaceWeb;
+      webpack-web = webpackWeb;
+      webpack-deps-update = webpackWeb.mitmCache.updateScript;
       workspace-conformance = workspaceConformance;
       workspace-backend = workspaceBackend;
       matrix-deps-update = matrixCandidate.mitmCache.updateScript;

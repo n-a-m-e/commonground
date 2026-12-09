@@ -2,7 +2,7 @@
 # Network-enabled maintenance. Invoke via nix run .#update-locks.
 set -euo pipefail
 usage() {
-  echo "Usage: nix run .#update-locks -- [all|web|backend|matrix|workspace] [--gradle-only]"
+  echo "Usage: nix run .#update-locks -- [all|web|backend|matrix|workspace|webpack] [--gradle-only]"
   echo "       nix run .#update-locks -- --check-source"
   echo "Change explicit upstream pins in flake.nix and run nix flake lock before refreshing dependency locks."
 }
@@ -11,7 +11,7 @@ gradle_only=false
 check_only=false
 for arg in "$@"; do
     case "$arg" in
-        all|web|backend|matrix|workspace) target="$arg" ;;
+        all|web|backend|matrix|workspace|webpack) target="$arg" ;;
         --gradle-only) gradle_only=true ;;
         --check-source) check_only=true ;;
         -h|--help) usage; exit 0 ;;
@@ -22,6 +22,9 @@ done
 : "${CG_NPM_UPDATER:?Run through nix run .#update-locks}"
 repo="$(git rev-parse --show-toplevel)"
 cd "$repo"
+if [[ "$target" == webpack ]]; then
+    [[ "${CG_WORKSPACE_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || exit 2
+fi
 if [[ "$target" == workspace ]]; then
     [[ "${CG_WORKSPACE_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || exit 2
     : "${CG_WORKSPACE_SRC:?Run through nix run .#update-locks}"
@@ -39,7 +42,7 @@ fi
 # Nix Git flakes include tracked working-tree files, not untracked files.
 # Fail explicitly instead of silently omitting new dependency inputs.
 paths=(core shared webApp gradle build.gradle.kts settings.gradle.kts gradle.properties)
-if [[ "$target" == all || "$target" == web || "$check_only" == true ]]; then
+if [[ "$target" == all || "$target" == web || "$target" == webpack || "$check_only" == true ]]; then
     untracked="$(git ls-files --others --exclude-standard -- "${paths[@]}")"
     if [[ -n "$untracked" ]]; then
         printf 'Untracked build inputs; add them to Git (git add -N is sufficient) before recording:\n%s\n' "$untracked" >&2
@@ -93,6 +96,9 @@ for kind in "${targets[@]}"; do
     if [[ "$kind" == matrix ]]; then
         dir=nix/compose-catalogue
         attr=matrix-deps-update
+    elif [[ "$kind" == webpack ]]; then
+        dir=nix/compose-catalogue
+        attr=webpack-deps-update
     elif [[ "$kind" == workspace ]]; then
         dir=nix/compose-catalogue
         attr=workspace-deps-update

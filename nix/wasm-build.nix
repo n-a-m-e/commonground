@@ -1,7 +1,7 @@
 # Native Nixpkgs Gradle and npm dependency caches. Production and test distributions stay separate.
 { lib, callPackage, fetchNpmDeps, fetchurl, gradle, jdk, python312, nodejs, runtimeShell,
   binaryen, tor, src, depsFile, lockDir,
-  conformance ? false, matrix ? false, dependencyCache ? null, torNative ? null, workspace ? false }:
+  conformance ? false, matrix ? false, dependencyCache ? null, torNative ? null, workspace ? false, webpack ? matrix }:
 let
   npmLock = lockDir + "/package-lock.json";
   npmCache = fetchNpmDeps {
@@ -12,7 +12,7 @@ let
   # Kotlin's standard tooling task ships its own npm lock; record the actual
   # resulting lock in candidate CI and reuse native fetchNpmDeps for offline replay.
   toolingDir = lockDir + "/tooling";
-  toolingCache = if matrix && builtins.pathExists (toolingDir + "/cache.hash") then fetchNpmDeps {
+  toolingCache = if webpack && builtins.pathExists (toolingDir + "/cache.hash") then fetchNpmDeps {
     src = toolingDir;
     hash = lib.removeSuffix "\n" (builtins.readFile (toolingDir + "/cache.hash"));
     fetcherVersion = 1;
@@ -33,7 +33,7 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ] ++ lib.optional matrix tor;
   passthru = { inherit npmCache; };
   gradleBuildTask = if matrix then matrixTasks else if conformance then testTasks else webTask;
-  gradleUpdateTask = if matrix then matrixTasks else recordingTasks;
+  gradleUpdateTask = if matrix then matrixTasks else if webpack then webTask else recordingTasks;
   gradleFlags = [
     "--stacktrace" "--no-configuration-cache" "--no-build-cache"
     "--no-parallel" "--max-workers=2"
@@ -44,10 +44,15 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     "-Porg.gradle.java.installations.paths=${jdk.home}"
     "-Pkotlin.js.nodeJsToolchainMode=preinstalled"
     "-Pkotlin.js.nodeJsToolchainPreinstalledExecutable=${nodejs}/bin/node"
-  ] ++ [ (if matrix then "-Pcg.scope=matrix" else if workspace then "-Pcg.scope=all" else "-Pcg.scope=web") ];
+  ] ++ [ (if matrix then "-Pcg.scope=matrix" else if workspace then "-Pcg.scope=all" else "-Pcg.scope=web") ] ++ lib.optional (webpack && !matrix) "-Pcg.webpack=true";
   postPatch = ''
     cat ${../tools/build/wasm-tools.gradle.kts} >> build.gradle.kts
     printf '\n%s\n' 'kotlin.js.yarn=false' >> gradle.properties
+    ${lib.optionalString (webpack && !matrix) ''
+      substituteInPlace webApp/src/wasmJsMain/resources/index.html \
+        --replace-fail '<script src="./importmap-loader.js"></script>' "" \
+        --replace-fail '<script type="module" src="./commonground.mjs"></script>' '<script defer src="./commonground.js"></script>'
+    ''}
     mkdir -p kotlin-js-store/wasm
     cp ${npmLock} kotlin-js-store/wasm/package-lock.json
     chmod u+w kotlin-js-store/wasm/package-lock.json
@@ -66,19 +71,19 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     export CG_BINARYEN="${binaryen}/bin/wasm-opt"
     "$CG_BINARYEN" --version
     export CG_OFFLINE_NPM=1
-    ${lib.optionalString matrix ''
+    ${lib.optionalString webpack ''
       export CG_MATRIX_WEBPACK=1
     '' }
     export npm_config_cache="$(mktemp -d)"
     cp -r ${npmCache}/. "$npm_config_cache/"
     chmod -R u+w "$npm_config_cache"
-    ${lib.optionalString (matrix && toolingCache != null) ''
+    ${lib.optionalString (webpack && toolingCache != null) ''
       cp -r ${toolingCache}/. "$npm_config_cache/"
       chmod -R u+w "$npm_config_cache"
       export CG_TOOLING_LOCK="${toolingDir}/package-lock.json"
     '' }
-    ${lib.optionalString (matrix && toolingCache == null) ''
-      echo "Matrix Webpack tooling lock must be recorded first" >&2
+    ${lib.optionalString (webpack && toolingCache == null) ''
+      echo "Webpack tooling lock must be recorded first" >&2
       exit 1
     '' }
     export npm_config_offline=true npm_config_audit=false npm_config_fund=false npm_config_ignore_scripts=true
@@ -94,7 +99,7 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   installPhase = ''
     runHook preInstall
     cmp kotlin-js-store/wasm/package-lock.json "${npmLock}"
-    ${lib.optionalString (!matrix) ''
+    ${lib.optionalString (!webpack) ''
     mkdir -p "$TMPDIR/importmap-tests"
     cp ${../tools/build/canonical-importmap.py} "$TMPDIR/importmap-tests/canonical-importmap.py"
     cp ${../tools/build/test-canonical-importmap.py} "$TMPDIR/importmap-tests/test-canonical-importmap.py"
@@ -106,8 +111,12 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     mkdir -p "$out"
     ${lib.optionalString (!conformance && !matrix) ''
       test -s ${dist}/index.html
-      test -s ${dist}/commonground.mjs
-      test -s ${dist}/importmap-loader.js
+      ${if webpack then ''
+        test -s ${dist}/commonground.js
+      '' else ''
+        test -s ${dist}/commonground.mjs
+        test -s ${dist}/importmap-loader.js
+      ''}
       find ${dist} -type f -name '*.wasm' -print -quit | grep -q .
       cp -r ${dist}/. "$out/"
       test ! -e "$out/sql-probe"

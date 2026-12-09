@@ -13,7 +13,11 @@ kotlin {
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         outputModuleName = "commonground"
-        browser(bundler = KotlinBrowserBundler.NONE)
+        if (providers.gradleProperty("cg.webpack").orNull == "true") {
+            browser { commonWebpackConfig { outputFileName = "commonground.js" } }
+        } else {
+            browser(bundler = KotlinBrowserBundler.NONE)
+        }
         binaries.executable()
     }
     sourceSets.wasmJsMain.dependencies {

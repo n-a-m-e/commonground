@@ -2,7 +2,7 @@
 # Explicit network-enabled maintenance; production builds use reviewed native Nix cache.
 set -euo pipefail
 repo="$(pwd)"
-kind="${1:?Specify web, matrix or workspace}"
+kind="${1:?Specify web, matrix, workspace or webpack}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/src"
@@ -17,7 +17,10 @@ case "$kind" in
     dest="$repo/nix/compose-catalogue/npm"
     cp -R "${CG_WORKSPACE_SRC:?Run through nix run .#update-locks}/." "$work/src/"
     ;;
-  web)
+  web|webpack)
+    if [[ "$kind" == webpack ]]; then
+        [[ "${CG_WORKSPACE_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || exit 2
+    fi
     dest="$repo/nix/compose-catalogue/npm"
     cp -R "${CG_WEB_SRC:?Run through nix run .#update-locks}/." "$work/src/"
     ;;
@@ -35,11 +38,13 @@ export npm_config_audit=false npm_config_fund=false npm_config_ignore_scripts=tr
 unset CG_OFFLINE_NPM
 scope="$kind"
 if [[ "$kind" == workspace ]]; then scope=all; fi
-gradle --no-daemon --no-configuration-cache --stacktrace "-Pcg.scope=$scope" :kotlinWasmStorePackageLock
+args=()
+if [[ "$kind" == webpack ]]; then scope=web; args+=("-Pcg.webpack=true"); fi
+gradle --no-daemon --no-configuration-cache --stacktrace "-Pcg.scope=$scope" "${args[@]}" :kotlinWasmStorePackageLock
 test -s kotlin-js-store/wasm/package-lock.json
-if [[ "$kind" == matrix ]]; then
+if [[ "$kind" == matrix || "$kind" == webpack ]]; then
     export CG_TOOLING_RECORD="$work/tooling-package-lock.json"
-    gradle --no-daemon --no-configuration-cache --stacktrace --rerun-tasks "-Pcg.scope=matrix" :kotlinWasmToolingSetup
+    gradle --no-daemon --no-configuration-cache --stacktrace --rerun-tasks "-Pcg.scope=$scope" "${args[@]}" :kotlinWasmToolingSetup
     test -s "$CG_TOOLING_RECORD"
     mkdir -p "$dest/tooling"
     NPM_FETCHER_VERSION=1 prefetch-npm-deps "$CG_TOOLING_RECORD" | tee "$work/tooling-prefetch.log"
