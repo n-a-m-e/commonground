@@ -26,17 +26,12 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "commonground"
-val scope = providers.gradleProperty("cg.scope").orElse("all").get()
-require(scope in setOf("all", "web", "backend", "matrix")) { "Unknown cg.scope: $scope" }
-if (scope == "matrix") {
+val matrixCandidate = providers.gradleProperty("cg.scope").orNull
+require(matrixCandidate == null || matrixCandidate == "matrix") { "Unknown candidate scope: $matrixCandidate" }
+if (matrixCandidate == "matrix") {
     include(":matrixProbe")
     project(":matrixProbe").projectDir = file("tests/integration/matrix")
 } else {
-    include(":core")
-    if (scope != "backend") {
-        include(":shared", ":webApp", ":sqlProbe")
-        // Preserve Kotlin/Wasm npm workspace identity until a reviewed lock refresh.
-        project(":sqlProbe").projectDir = file("shared/data")
-    }
-    if (scope != "web") include(":server")
+    include(":core", ":shared", ":webApp", ":sqlProbe", ":server")
+    project(":sqlProbe").projectDir = file("shared/data")
 }

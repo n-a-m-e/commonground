@@ -7,7 +7,7 @@ evidence="$(realpath -m "$3")"
 mkdir -p "$evidence"
 cd "$(git rev-parse --show-toplevel)"
 hash_inputs() {
-  sha256sum flake.lock gradle/libs.versions.toml nix/server/backend-deps.json \
+  sha256sum flake.lock gradle/libs.versions.toml \
     nix/compose-catalogue/deps.json nix/compose-catalogue/npm/package-lock.json \
     nix/compose-catalogue/npm/cache.hash
 }
@@ -181,7 +181,7 @@ PY
     case "$target" in missing|tampered) ;; *) exit 2;; esac
     receipt="$4"
     package="${NEGATIVE_PACKAGE:-backend}"
-    case "$package" in backend) lock=nix/server/backend-deps.json;; web) lock=nix/compose-catalogue/deps.json;; *) exit 2;; esac
+    case "$package" in backend|web) lock=nix/compose-catalogue/deps.json;; *) exit 2;; esac
     hash_inputs > "$evidence/inputs.txt"
     python3 - "$receipt" "$evidence/inputs.txt" "$package" <<'PY'
 import json, os, pathlib, subprocess, sys

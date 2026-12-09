@@ -2,7 +2,7 @@
 # Explicit network-enabled maintenance; production builds use reviewed native Nix cache.
 set -euo pipefail
 repo="$(pwd)"
-kind="${1:?Specify web, matrix, workspace or webpack}"
+kind="${1:?Specify all, matrix or webpack}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/src"
@@ -12,17 +12,12 @@ case "$kind" in
     dest="$repo/nix/compose-catalogue/npm"
     cp -R "${CG_MATRIX_SRC:?Run through nix run .#update-locks}/." "$work/src/"
     ;;
-  workspace)
-    [[ "${CG_WORKSPACE_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || exit 2
-    dest="$repo/nix/compose-catalogue/npm"
-    cp -R "${CG_WORKSPACE_SRC:?Run through nix run .#update-locks}/." "$work/src/"
-    ;;
-  web|webpack)
+  all|webpack)
     if [[ "$kind" == webpack ]]; then
         [[ "${CG_WORKSPACE_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || exit 2
     fi
     dest="$repo/nix/compose-catalogue/npm"
-    cp -R "${CG_WEB_SRC:?Run through nix run .#update-locks}/." "$work/src/"
+    cp -R "${CG_WORKSPACE_SRC:?Run through nix run .#update-locks}/." "$work/src/"
     ;;
   *) echo "Unknown target: $kind" >&2; exit 1 ;;
 esac
@@ -36,15 +31,14 @@ export CG_NODE="$(command -v node)" CG_BINARYEN="$(command -v wasm-opt)"
 export npm_config_cache="$work/npm-cache"
 export npm_config_audit=false npm_config_fund=false npm_config_ignore_scripts=true npm_config_update_notifier=false
 unset CG_OFFLINE_NPM
-scope="$kind"
-if [[ "$kind" == workspace ]]; then scope=all; fi
 args=()
-if [[ "$kind" == webpack ]]; then scope=web; args+=("-Pcg.webpack=true"); fi
-gradle --no-daemon --no-configuration-cache --stacktrace "-Pcg.scope=$scope" "${args[@]}" :kotlinWasmStorePackageLock
+if [[ "$kind" == matrix ]]; then args+=("-Pcg.scope=matrix"); fi
+if [[ "$kind" == webpack ]]; then args+=("-Pcg.webpack=true"); fi
+gradle --no-daemon --no-configuration-cache --stacktrace "${args[@]}" :kotlinWasmStorePackageLock
 test -s kotlin-js-store/wasm/package-lock.json
 if [[ "$kind" == matrix || "$kind" == webpack ]]; then
     export CG_TOOLING_RECORD="$work/tooling-package-lock.json"
-    gradle --no-daemon --no-configuration-cache --stacktrace --rerun-tasks "-Pcg.scope=$scope" "${args[@]}" :kotlinWasmToolingSetup
+    gradle --no-daemon --no-configuration-cache --stacktrace --rerun-tasks "${args[@]}" :kotlinWasmToolingSetup
     test -s "$CG_TOOLING_RECORD"
     mkdir -p "$dest/tooling"
     NPM_FETCHER_VERSION=1 prefetch-npm-deps "$CG_TOOLING_RECORD" | tee "$work/tooling-prefetch.log"

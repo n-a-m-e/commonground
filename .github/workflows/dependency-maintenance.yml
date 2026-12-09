@@ -5,7 +5,7 @@ on:
       target:
         description: Dependency target
         type: choice
-        options: [all, web, backend, workspace, webpack]
+        options: [all, webpack]
         default: all
       gradle_only:
         description: Refresh only Maven dependency recording
@@ -54,7 +54,7 @@ jobs:
           git add -N gradle/maintenance-untracked-test.txt
           nix run .#update-locks --no-update-lock-file -- --check-source
   record:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[verify-relock]') || contains(github.event.head_commit.message, '[verify-workspace]') || contains(github.event.head_commit.message, '[verify-webpack]')))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[verify-relock]') || contains(github.event.head_commit.message, '[verify-webpack]')))
     needs: source-selection
     strategy:
       fail-fast: false
@@ -71,7 +71,7 @@ jobs:
           cache: read-only
       - name: Record candidate dependency locks
         env:
-          TARGET: ${{ inputs.target || (contains(github.event.head_commit.message, '[verify-workspace]') && 'workspace' || (contains(github.event.head_commit.message, '[verify-webpack]') && 'webpack' || 'web')) }}
+          TARGET: ${{ inputs.target || (contains(github.event.head_commit.message, '[verify-webpack]') && 'webpack' || 'all') }}
           CG_WORKSPACE_CANDIDATE: '1'
           GRADLE_ONLY: ${{ inputs.gradle_only || 'false' }}
           USE_BWRAP: '0'
@@ -123,21 +123,6 @@ jobs:
             git add -N nix/compose-catalogue/npm/tooling/package-lock.json nix/compose-catalogue/npm/tooling/cache.hash
           fi
           git diff --name-only HEAD
-      - name: Validate workspace candidate without changing approved builds
-        if: inputs.target == 'workspace' || contains(github.event.head_commit.message, '[verify-workspace]')
-        run: |
-          set -euo pipefail
-          for package in workspace-web workspace-conformance workspace-backend; do
-            nix build ".#$package" --no-update-lock-file --option sandbox true --print-build-logs --out-link "result-$package"
-            nix build ".#$package" --rebuild --no-link --no-update-lock-file --option sandbox true --print-build-logs
-            nix hash path "result-$package/"
-          done
-          mkdir -p workspace-site/features
-          cp -r result-workspace-web/. workspace-site/
-          nix build .#catalogue-json --no-update-lock-file --out-link result-catalogue-json
-          cp result-catalogue-json/catalogue.json workspace-site/features/
-          nix run .#browser-smoke --no-update-lock-file -- workspace-site
-          nix run .#browser-smoke --no-update-lock-file -- result-workspace-conformance --sql-probe
       - name: Rebuild and test standard browser candidate
         if: inputs.target == 'webpack' || contains(github.event.head_commit.message, '[verify-webpack]')
         run: |
@@ -157,7 +142,7 @@ jobs:
           name: browser-comparison
           path: browser-comparison/
       - name: Validate candidate locks in native sandbox
-        if: inputs.target != 'workspace' && inputs.target != 'webpack' && !contains(github.event.head_commit.message, '[verify-workspace]') && !contains(github.event.head_commit.message, '[verify-webpack]')
+        if: inputs.target != 'webpack' && !contains(github.event.head_commit.message, '[verify-webpack]')
         run: |
           nix flake check --no-update-lock-file --option sandbox true --print-build-logs
           nix build .#backend --no-update-lock-file --option sandbox true --print-build-logs

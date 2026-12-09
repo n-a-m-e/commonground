@@ -36,7 +36,6 @@ jobs:
         run: |
           set -euo pipefail
           bash tests/reproducibility/application.sh dependencies web "$RUNNER_TEMP/dependencies/web"
-          bash tests/reproducibility/application.sh dependencies backend "$RUNNER_TEMP/dependencies/backend"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

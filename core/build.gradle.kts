@@ -13,9 +13,7 @@ kotlin {
     jvmToolchain(21)
     jvm()
     @OptIn(ExperimentalWasmDsl::class)
-    if (providers.gradleProperty("cg.scope").orNull != "backend") {
-        wasmJs { browser(bundler = KotlinBrowserBundler.NONE) }
-    }
+    wasmJs { browser(bundler = KotlinBrowserBundler.NONE) }
     sourceSets {
         commonMain.dependencies { implementation(libs.kotlinx.serialization.core) }
         commonTest.dependencies {

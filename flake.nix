@@ -22,20 +22,6 @@
     pkgs = import nixpkgs { inherit system; };
     # Use the pinned Nixpkgs defaults: Gradle 8.14.8, JDK 21, Node 24.
     inherit (pkgs) gradle nodejs binaryen jdk;
-    backendSource = pkgs.lib.fileset.toSource {
-      root = ./.;
-      fileset = pkgs.lib.fileset.unions [
-        ./server
-        ./core
-        ./gradle/libs.versions.toml
-        ./settings.gradle.kts
-        ./build.gradle.kts
-        ./gradle.properties
-      ];
-    };
-    backend = pkgs.callPackage ./nix/server/backend-package.nix {
-      src = backendSource;
-    };
     # Only the files used by a component affect its Nix store path.
     catalogueFiles = pkgs.lib.fileset.unions [
       ./catalogue
@@ -44,18 +30,6 @@
     catalogueSource = pkgs.lib.fileset.toSource {
       root = ./.;
       fileset = catalogueFiles;
-    };
-    webSource = pkgs.lib.fileset.toSource {
-      root = ./.;
-      fileset = pkgs.lib.fileset.unions [
-        ./core
-        ./shared
-        ./webApp
-        ./gradle
-        ./build.gradle.kts
-        ./settings.gradle.kts
-        ./gradle.properties
-      ];
     };
     matrixSource = pkgs.lib.fileset.toSource {
       root = ./.;
@@ -78,7 +52,7 @@
     # Stable content-based catalogue identity, not a global Git commit.
     catalogueRevision = builtins.baseNameOf (toString catalogueSource);
     recordingPackage = pkgs.callPackage ./nix/wasm-build.nix {
-      src = webSource;
+      src = workspaceSource;
       depsFile = ./nix/compose-catalogue/deps.json;
       lockDir = ./nix/compose-catalogue/npm;
     };
@@ -91,19 +65,10 @@
         ./build.gradle.kts ./settings.gradle.kts ./gradle.properties
       ];
     };
-    workspaceWeb = recordingPackage.override {
-      src = workspaceSource;
-      workspace = true;
-    };
-    workspaceConformance = workspaceWeb.override {
-      conformance = true;
-      dependencyCache = workspaceWeb.mitmCache;
-    };
-    workspaceBackend = backend.override {
+    backend = pkgs.callPackage ./nix/server/backend-package.nix {
       src = workspaceSource;
       depsFile = ./nix/compose-catalogue/deps.json;
-      scope = "all";
-      dependencyCache = workspaceWeb.mitmCache;
+      dependencyCache = recordingPackage.mitmCache;
     };
     # Temporary comparison of the actual web app, using the same package recipe.
     webpackWeb = recordingPackage.override { webpack = true; };
@@ -143,7 +108,7 @@
         python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["lockfileVersion"] == 3; assert all(p.get("integrity","").startswith(("sha512-","sha256-")) and p["resolved"].startswith("https://registry.npmjs.org/") for p in d["packages"].values() if "resolved" in p and not p.get("link",False))' "$dir/package-lock.json"
         grep -Eq '^sha256-[A-Za-z0-9+/]{43}=$' "$dir/cache.hash"
       done
-      python -c 'import json,sys; [(_ for _ in ()).throw(ValueError(p)) for p in sys.argv[1:] if not any(not k.startswith("!") for k in json.load(open(p)))]' ${./nix/compose-catalogue/deps.json} ${./nix/server/backend-deps.json}
+      python -c 'import json,sys; [(_ for _ in ()).throw(ValueError(p)) for p in sys.argv[1:] if not any(not k.startswith("!") for k in json.load(open(p)))]' ${./nix/compose-catalogue/deps.json}
       touch "$out"
     '';
     site = pkgs.runCommand "commonground-pages" { nativeBuildInputs = [ pkgs.python312 ]; inherit sourceRevision; } ''
@@ -189,8 +154,6 @@
       text = ''
         export CG_MATRIX_SRC="${matrixSource}"
         export CG_WORKSPACE_SRC="${workspaceSource}"
-        export CG_WEB_SRC="${webSource}"
-        export CG_BACKEND_SRC="${backendSource}"
         export CG_WASM_TOOLS="${./tools/build/wasm-tools.gradle.kts}"
         export CG_NPM_UPDATER="${./tools/dependencies/update-npm-lock.sh}"
         export NIX_SSL_CERT_FILE="''${NIX_SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
@@ -207,7 +170,6 @@
       inherit backend;
       tor-native = torNative;
       backend-integration = pkgs.testers.runNixOSTest (import ./tests/integration/backend.nix { inherit backend; });
-      backend-deps-update = backend.mitmCache.updateScript;
       # Explicit VM target: separate from static Pages checks.
       server-integration = pkgs.testers.runNixOSTest (import ./tests/integration/integration.nix);
       inherit site documentation;
@@ -215,12 +177,8 @@
       web = recordingPackage;
       web-conformance = webConformance;
       matrix-candidate = matrixCandidate;
-      workspace-deps-update = workspaceWeb.mitmCache.updateScript;
-      workspace-web = workspaceWeb;
       webpack-web = webpackWeb;
       webpack-deps-update = webpackWeb.mitmCache.updateScript;
-      workspace-conformance = workspaceConformance;
-      workspace-backend = workspaceBackend;
       matrix-deps-update = matrixCandidate.mitmCache.updateScript;
       browser-smoke = browserSmoke;
       review-dates = reviewDates;

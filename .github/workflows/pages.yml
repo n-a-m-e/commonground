@@ -19,7 +19,7 @@ jobs:
           persist-credentials: false
       - name: Require committed dependency locks
         run: |
-          for file in flake.lock nix/server/backend-deps.json nix/compose-catalogue/npm/package-lock.json nix/compose-catalogue/npm/cache.hash; do
+          for file in flake.lock nix/compose-catalogue/deps.json nix/compose-catalogue/npm/package-lock.json nix/compose-catalogue/npm/cache.hash; do
             git ls-files --error-unmatch "$file" >/dev/null
             test -s "$file"
           done

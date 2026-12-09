@@ -21,13 +21,14 @@ on:
       - 'tools/dependencies/**'
       - 'tools/build/**'
 concurrency:
-  group: matrix-candidate-${{ github.ref }}
+  group: matrix-candidate-${{ github.sha }}
   cancel-in-progress: true
 permissions:
   contents: read
   actions: read
 jobs:
   record:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[verify-matrix]') || contains(github.event.head_commit.message, '[verify-live-tor]')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:

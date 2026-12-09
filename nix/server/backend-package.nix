@@ -1,6 +1,6 @@
 # Native Gradle packaging based on COM-60's independently rebuilt JVM reference.
 { lib, callPackage, gradle, jdk, python3, makeWrapper, src,
-  depsFile ? ./backend-deps.json, scope ? "backend", dependencyCache ? null }:
+  depsFile, dependencyCache ? null }:
 (callPackage ../gradle-package.nix {}) depsFile (finalAttrs: {
   pname = "commonground-server";
   inherit src;
@@ -14,7 +14,7 @@
   gradleUpdateTask = ":server:installDist :server:test";
   doCheck = true;
   gradleFlags = [
-    "-Pcg.scope=${scope}" "--no-configuration-cache" "--no-build-cache" "--no-watch-fs"
+    "--no-configuration-cache" "--no-build-cache" "--no-watch-fs"
     "-Porg.gradle.java.installations.auto-download=false"
     "-Porg.gradle.java.installations.auto-detect=false"
     "-Porg.gradle.java.installations.paths=${jdk.home}"
