@@ -24,7 +24,19 @@ case "$mode" in
     build ".#$target" 2>&1 | tee "$evidence/initial.log"
     # Nix --rebuild checks a new local build against the previous result;
     # it must not merely substitute a verified output.
-    build ".#$target" --rebuild 2>&1 | tee "$evidence/rebuild.log"
+    out=$(nix build ".#$target" --no-link --no-update-lock-file --print-out-paths)
+    tar -C "$out" -cf "$evidence/initial-output.tar" .
+    if ! build ".#$target" --rebuild --keep-failed 2>&1 | tee "$evidence/rebuild.log"; then
+      if [[ -d "$out.check" ]]; then
+        tar -C "$out.check" -cf "$evidence/rebuild-output.tar" .
+        (cd "$out.check"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$evidence/rebuild-files.txt"
+        nix shell github:NixOS/nixpkgs/300bae71132bafa9129482de1f63f66e7dd22543#diffoscope --command diffoscope --text "$evidence/local-diff.txt" --max-report-size 10000000 "$out" "$out.check" || true
+      else
+        echo 'No retained .check output; see rebuild log' > "$evidence/local-diff.txt"
+      fi
+      exit 1
+    fi
+    rm "$evidence/initial-output.tar"
     case "$target" in
       web) task=':webApp:compileKotlinWasmJs';;
       web-conformance) task=':sqlProbe:compileKotlinWasmJs';;
@@ -55,8 +67,11 @@ PY
       (cd "$d/output"; sha256sum -c ../files.txt)
       (cd "$d/output"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) | cmp - "$d/files.txt"
     done
-    cmp "$evidence/builder-a/nar-hash.txt" "$evidence/builder-b/nar-hash.txt"
-    cmp "$evidence/builder-a/files.txt" "$evidence/builder-b/files.txt"
+    if ! cmp "$evidence/builder-a/nar-hash.txt" "$evidence/builder-b/nar-hash.txt" || ! cmp "$evidence/builder-a/files.txt" "$evidence/builder-b/files.txt"; then
+      diff -u "$evidence/builder-a/files.txt" "$evidence/builder-b/files.txt" > "$evidence/file-diff.txt" || true
+      nix shell github:NixOS/nixpkgs/300bae71132bafa9129482de1f63f66e7dd22543#diffoscope --command diffoscope --text "$evidence/cross-builder-diff.txt" --max-report-size 10000000 "$evidence/builder-a/output" "$evidence/builder-b/output" || true
+      exit 1
+    fi
     python3 - "$target" "$evidence" <<'PY'
 import json, os, pathlib, subprocess, sys
 target, directory = sys.argv[1:]
