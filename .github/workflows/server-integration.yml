@@ -62,6 +62,11 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p evidence
+          # Only retry immutable cache preparation on explicit upstream HTTP 429,
+          # using the existing conformance helper. Never retry VM assertions.
+          if [[ "$TARGET" == backend-integration ]]; then
+            bash tests/reproducibility/application.sh dependencies backend evidence/dependencies
+          fi
           nix build ".#$TARGET" --no-update-lock-file --option sandbox true --print-build-logs --out-link result-vm 2>&1 | tee evidence/vm.log
           git diff --exit-code HEAD
           printf 'commit=%s\nresult=%s\n' "$(git rev-parse HEAD)" "$(readlink -f result-vm)" > evidence/receipt.txt
