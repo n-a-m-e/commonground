@@ -36,3 +36,5 @@
 ## Repository structure
 
 Follow [repository architecture](docs/repository-architecture.md). Keep module-specific tests in standard Kotlin source sets; centralise cross-module tests under tests/ and maintenance utilities under tools/. Use main and one workspace for experiments. Retire legacy fixtures only after equivalent verification passes.
+
+Owner direction 2026-12-09 (COM-60/61): distinguish cached routine development checks from full independent conformance. The existing independent workflow runs on explicit dispatch or `[verify-conformance]` commits; request it for reviewed lock adoption, major build/security changes and every proposed release. Preserve all independent builders, negative tests, artifact comparisons and release gates. Routine native flake, browser and relevant server tests remain. This is a scheduling change, not a release exemption.

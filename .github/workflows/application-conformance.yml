@@ -23,6 +23,8 @@ permissions:
   actions: read
 jobs:
   dependencies:
+    # Ordinary development uses cached native checks; independent runs are explicit.
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[verify-conformance]')
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -44,7 +46,7 @@ jobs:
           if-no-files-found: error
   build:
     needs: dependencies
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.dependencies.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
@@ -71,7 +73,7 @@ jobs:
           if-no-files-found: error
   compare:
     needs: build
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.build.result != 'skipped' }}
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
@@ -120,7 +122,7 @@ jobs:
           if-no-files-found: warn
   negative:
     needs: compare
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.compare.result != 'skipped' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:

@@ -10,6 +10,13 @@ on:
     paths:
       - 'tools/dependencies/**'
       - 'flake.nix'
+      - 'flake.lock'
+      - 'nix/**/*.nix'
+      - 'gradle/**'
+      - '**/build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'tools/build/**'
       - '.github/actions/setup-nix/**'
       - '.github/workflows/dependency-maintenance.yml'
   push:
@@ -17,6 +24,13 @@ on:
     paths:
       - 'tools/dependencies/**'
       - 'flake.nix'
+      - 'flake.lock'
+      - 'nix/**/*.nix'
+      - 'gradle/**'
+      - '**/build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'tools/build/**'
       - '.github/actions/setup-nix/**'
       - '.github/workflows/dependency-maintenance.yml'
 permissions:
@@ -34,7 +48,7 @@ jobs:
       - name: Check shell syntax before dependency recording
         run: |
           set -euo pipefail
-          for script in tools/dependencies/*.sh tests/reproducibility/*.sh; do bash -n "$script"; done
+          for script in tools/dependencies/*.sh tools/build/*.sh tests/reproducibility/*.sh; do bash -n "$script"; done
       - name: Verify maintenance sees tracked uncommitted edits and rejects untracked inputs
         run: |
           nix run .#update-locks --no-update-lock-file -- --help
@@ -107,13 +121,7 @@ jobs:
           bash tools/build/verify-preview.sh
           nix build .#backend --no-update-lock-file --option sandbox true --print-build-logs
       - name: Verify native Matrix with the same candidate lock
-        run: |
-          set -euo pipefail
-          mkdir -p matrix-evidence
-          nix build .#matrix-candidate --no-update-lock-file --option sandbox true --print-build-logs --out-link result-matrix 2>&1 | tee matrix-evidence/jvm.log
-          cp result-matrix/matrix-tests.txt matrix-evidence/
-          nix hash path "$(readlink -f result-matrix)" > matrix-evidence/nar-hash.txt
-          timeout 360 result-matrix/tor-route-probe/run 2>&1 | tee matrix-evidence/live-tor.log
+        run: bash tools/build/verify-matrix.sh matrix-evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

@@ -35,3 +35,7 @@ The existing application-conformance workflow verifies selected application pack
 The existing GitHub Pages site is a fictional development demonstration and public requirements catalogue, not the production service. Its ordinary cached build and smoke checks may continue, with preview artifacts clearly distinguished from release artifacts. No production deployment, signing, paid infrastructure or real-user operation is authorised by this policy. Before introducing production release workflows, implement and test the mandatory gate described above; this document does not claim that such automation already exists.
 
 Native Tor uses the shared independent package matrix, with Cargo/JNI execution markers and full artifact/NAR verification. The Tor-specific comparison in run [48218164889](https://github.com/n-a-m-e/commonground/actions/runs/48218164889) passed. No release authority follows from this development receipt.
+
+## Development scheduling
+
+Full independent conformance is explicit (`workflow_dispatch` or `[verify-conformance]` on a matching source change), rather than repeated on every routine development edit. Run it for reviewed lock adoption, major build/security changes and every proposed release; require exact-revision evidence before release. Ordinary cached native checks, browser preview and server integration remain separate. No test assertions have been relaxed.

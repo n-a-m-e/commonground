@@ -6,6 +6,7 @@ on:
     paths:
       - 'tests/integration/matrix/**'
       - 'nix/matrix-jvm.nix'
+      - 'tools/build/verify-matrix.sh'
       - 'nix/packages/tor.nix'
       - 'nix/compose-catalogue/deps.json'
       - 'gradle/libs.versions.toml'
@@ -34,12 +35,7 @@ jobs:
           cache: read-only
       - name: Verify native Matrix against committed workspace lock
         run: |
-          set -euo pipefail
-          mkdir -p evidence
-          nix build .#matrix-candidate --no-update-lock-file --option sandbox true --print-build-logs --out-link result-jvm 2>&1 | tee evidence/jvm.log
-          cp result-jvm/matrix-tests.txt evidence/
-          nix hash path "$(readlink -f result-jvm)" > evidence/jvm-nar-hash.txt
-          timeout 360 result-jvm/tor-route-probe/run 2>&1 | tee evidence/live-tor.log
+          bash tools/build/verify-matrix.sh evidence
           git diff --exit-code HEAD
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
