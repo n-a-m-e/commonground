@@ -14,6 +14,7 @@ kotlin {
     wasmJs { browser(bundler = KotlinBrowserBundler.NONE) }
     sourceSets.commonMain.dependencies {
         implementation(project(":core"))
+        implementation(project(":sqlProbe"))
         implementation(libs.compose.runtime)
         implementation(libs.kotlinx.coroutines.core)
         implementation(libs.kotlinx.serialization.json)

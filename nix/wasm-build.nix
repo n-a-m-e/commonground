@@ -79,6 +79,9 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
       test -s ${dist}/importmap-loader.js
       find ${dist} -type f -name '*.wasm' -print -quit | grep -q .
       cp -r ${dist}/. "$out/"
+      python3 ${../tools/build/prepare-sql-worker.py} ${sqlWorker} build/wasm/node_modules "$out"
+      cp ${../tools/build/sql-worker-LICENSE.txt} "$out/LICENSE-sqldelight.txt"
+      printf '%s\\n' 'SQLDelight 2.2.1 (Apache-2.0); worker adapted for classic-script loading and relative Wasm URL.' > "$out/NOTICE-sqldelight.txt"
       test ! -e "$out/sql-probe"
       test ! -e "$out/sqlprobe.mjs"
     ''}

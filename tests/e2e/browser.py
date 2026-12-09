@@ -50,6 +50,11 @@ with tempfile.TemporaryDirectory() as directory:
                 page.locator("canvas").first.wait_for(state="visible", timeout=60_000)
                 page.wait_for_timeout(1000)
                 assert not errors, errors
+                page.goto(url + "#local-data")
+                page.reload()
+                page.wait_for_function("document.documentElement.dataset.localDataReady === 'true'", timeout=60000)
+                assert not errors, errors
+                print("Application local SQLDelight draft write/read passed at repository subpath")
             browser.close()
     finally:
         server.shutdown()

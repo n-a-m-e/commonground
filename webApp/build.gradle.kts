@@ -18,6 +18,7 @@ kotlin {
     }
     sourceSets.wasmJsMain.dependencies {
         implementation(project(":shared"))
+        implementation(project(":sqlProbe"))
         implementation(project(":core"))
         implementation(libs.compose.runtime)
         implementation(libs.compose.ui)

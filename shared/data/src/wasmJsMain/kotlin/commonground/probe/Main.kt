@@ -1,11 +1,8 @@
 package commonground.probe
 
-import app.cash.sqldelight.async.coroutines.awaitCreate
 import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.coroutines.asFlow
-import app.cash.sqldelight.driver.worker.WebWorkerDriver
-import commonground.probe.db.ProbeDatabase
-import commonground.data.LocalNoteRepository
+import commonground.data.openBrowserLocalNotes
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -15,19 +12,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlin.js.js
-import org.w3c.dom.Worker
 
-private fun worker(): Worker = js("new Worker('./sqljs.worker.js')")
 private fun mark(value: String): Unit = js("document.documentElement.dataset.sqlProbe = value")
 
 fun main() {
     MainScope().launch {
-        val driver = WebWorkerDriver(worker())
+        val session = openBrowserLocalNotes()
         try {
-            ProbeDatabase.Schema.awaitCreate(driver)
-            val db = ProbeDatabase(driver)
-            val q = db.noteQueries
-            val notes = LocalNoteRepository(db)
+            val q = session.database.noteQueries
+            val notes = session.notes
             notes.insert(2, "second")
             notes.insert(1, "first")
             check(notes.list().map { it.body } == listOf("first", "second"))
@@ -62,7 +55,7 @@ fun main() {
             mark("fail")
             throw error
         } finally {
-            driver.close()
+            session.close()
         }
     }
 }
