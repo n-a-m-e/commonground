@@ -177,6 +177,7 @@
       web = recordingPackage;
       web-conformance = webConformance;
       matrix-candidate = matrixCandidate;
+      matrix-jvm-candidate = matrixCandidate.override { jvmOnly = true; webpack = false; dependencyCache = matrixCandidate.mitmCache; };
       webpack-web = webpackWeb;
       webpack-deps-update = webpackWeb.mitmCache.updateScript;
       matrix-deps-update = matrixCandidate.mitmCache.updateScript;
