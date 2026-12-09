@@ -20,7 +20,8 @@
       "inputs": {
         "nixpkgs": "nixpkgs",
         "sphinx-needs-src": "sphinx-needs-src",
-        "wasm-template": "wasm-template"
+        "wasm-template": "wasm-template",
+        "tor-kmp-src": "tor-kmp-src"
       }
     },
     "sphinx-needs-src": {
@@ -54,6 +55,23 @@
         "owner": "Kotlin",
         "repo": "kotlin-wasm-compose-template",
         "rev": "15114d6b913b0d7f27a34959691eee00951ad7a0",
+        "type": "github"
+      }
+    },
+    "tor-kmp-src": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1793133915,
+        "narHash": "sha256-+io0ZT1rF6pY+fSDsyHDkqGphJdRyrREMEGnq3jgdsU=",
+        "owner": "AndroidPoet",
+        "repo": "tor-kmp",
+        "rev": "991d6c0adef6a61d46f90848088fd748336cdcb4",
+        "type": "github"
+      },
+      "original": {
+        "owner": "AndroidPoet",
+        "repo": "tor-kmp",
+        "rev": "991d6c0adef6a61d46f90848088fd748336cdcb4",
         "type": "github"
       }
     }

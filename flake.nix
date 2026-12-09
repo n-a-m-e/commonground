@@ -16,7 +16,13 @@
     flake = false;
   };
 
-  outputs = { self, nixpkgs, wasm-template, sphinx-needs-src }: let
+  # Independently matched source NAR and native build: run 48211264298.
+  inputs.tor-kmp-src = {
+    url = "github:AndroidPoet/tor-kmp/991d6c0adef6a61d46f90848088fd748336cdcb4";
+    flake = false;
+  };
+
+  outputs = { self, nixpkgs, wasm-template, sphinx-needs-src, tor-kmp-src }: let
     system = "x86_64-linux";
     pkgs = import nixpkgs { inherit system; };
     # Use the pinned Nixpkgs defaults: Gradle 8.14.8, JDK 21, Node 24.
@@ -181,6 +187,7 @@
     packages.${system} = {
       default = site;
       inherit backend;
+      tor-native = pkgs.callPackage ./nix/packages/tor.nix { src = tor-kmp-src.outPath + "/native"; };
       backend-integration = pkgs.testers.runNixOSTest (import ./tests/integration/backend.nix { inherit backend; });
       backend-deps-update = backend.mitmCache.updateScript;
       # Explicit VM target: separate from static Pages checks.

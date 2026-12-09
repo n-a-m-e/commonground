@@ -1,10 +1,7 @@
 # Native tor-kmp packaging; not yet connected to application networking.
-# src is the native directory extracted from the pinned upstream Git revision.
-{ src }:
+# Source comes from the reviewed root flake input; no nested flake or impure evaluation.
+{ pkgs, src }:
 let
-  pkgs = import (builtins.getFlake ("path:" + toString ../../.)).inputs.nixpkgs {
-    system = "x86_64-linux";
-  };
   source = builtins.path { path = src; name = "tor-kmp-native-991d6c0"; };
 in pkgs.rustPlatform.buildRustPackage {
   pname = "commonground-tor-kmp-native-probe";
