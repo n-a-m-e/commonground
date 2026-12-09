@@ -13,17 +13,18 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          fetch-depth: 2
+          fetch-depth: 3
       - name: Confirm exact reviewed workspace
         run: |
           set -euo pipefail
-          test "$(git rev-parse HEAD^)" = "5b2e51e90486cb2a0d5c8b340c33ba60b234e9c5"
-          test "$(git diff --name-only HEAD^ HEAD)" = ".github/workflows/adopt-reviewed-lock-48250795690.yml"
+          test "$(git rev-parse HEAD^^)" = "5b2e51e90486cb2a0d5c8b340c33ba60b234e9c5"
+          test "$(git diff --name-only HEAD^^ HEAD)" = ".github/workflows/adopt-reviewed-lock-48250795690.yml"
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           github-token: ${{ github.token }}
           run-id: 48250795690
           artifact-ids: 16259804008
+          merge-multiple: true
           path: ${{ runner.temp }}/reviewed
       - name: Verify exact independently reviewed files and adopt only locks
         env:
