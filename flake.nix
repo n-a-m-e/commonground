@@ -4,11 +4,6 @@
   # Pin the inspected upstream Nixpkgs Gradle packaging implementation.
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/300bae71132bafa9129482de1f63f66e7dd22543";
 
-  inputs.wasm-template = {
-    url = "github:Kotlin/kotlin-wasm-compose-template/15114d6b913b0d7f27a34959691eee00951ad7a0";
-    flake = false;
-  };
-
   # Source only: Sphinx-Needs is not yet packaged in Nixpkgs.
   # This upstream revision supports Nixpkgs' jsonschema-rs 0.63.2.
   inputs.sphinx-needs-src = {
@@ -22,14 +17,11 @@
     flake = false;
   };
 
-  outputs = { self, nixpkgs, wasm-template, sphinx-needs-src, tor-kmp-src }: let
+  outputs = { self, nixpkgs, sphinx-needs-src, tor-kmp-src }: let
     system = "x86_64-linux";
     pkgs = import nixpkgs { inherit system; };
     # Use the pinned Nixpkgs defaults: Gradle 8.14.8, JDK 21, Node 24.
     inherit (pkgs) gradle nodejs binaryen jdk;
-    wasmReference = pkgs.callPackage ./nix/wasm-reference/package.nix {
-      src = wasm-template.outPath;
-    };
     backendSource = pkgs.lib.fileset.toSource {
       root = ./.;
       fileset = pkgs.lib.fileset.unions [
@@ -122,11 +114,11 @@
     lockCheck = pkgs.runCommand "commonground-lock-check" {
       nativeBuildInputs = [ pkgs.python312 ];
     } ''
-      for dir in ${./nix/wasm-reference/npm} ${./nix/compose-catalogue/npm}; do
+      for dir in ${./nix/compose-catalogue/npm}; do
         python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["lockfileVersion"] == 3; assert all(p.get("integrity","").startswith(("sha512-","sha256-")) and p["resolved"].startswith("https://registry.npmjs.org/") for p in d["packages"].values() if "resolved" in p and not p.get("link",False))' "$dir/package-lock.json"
         grep -Eq '^sha256-[A-Za-z0-9+/]{43}=$' "$dir/cache.hash"
       done
-      python -c 'import json,sys; [(_ for _ in ()).throw(ValueError(p)) for p in sys.argv[1:] if not any(not k.startswith("!") for k in json.load(open(p)))]' ${./nix/wasm-reference/deps.json} ${./nix/compose-catalogue/deps.json} ${./nix/server/backend-deps.json}
+      python -c 'import json,sys; [(_ for _ in ()).throw(ValueError(p)) for p in sys.argv[1:] if not any(not k.startswith("!") for k in json.load(open(p)))]' ${./nix/compose-catalogue/deps.json} ${./nix/server/backend-deps.json}
       touch "$out"
     '';
     site = pkgs.runCommand "commonground-pages" { nativeBuildInputs = [ pkgs.python312 ]; inherit sourceRevision; } ''
@@ -173,8 +165,6 @@
         export CG_MATRIX_SRC="${matrixSource}"
         export CG_WEB_SRC="${webSource}"
         export CG_BACKEND_SRC="${backendSource}"
-        export WASM_TEMPLATE_SRC="${wasm-template.outPath}"
-        export CG_REFERENCE_PATCH="${./nix/wasm-reference/web-only.py}"
         export CG_WASM_TOOLS="${./tools/build/wasm-tools.gradle.kts}"
         export CG_NPM_UPDATER="${./tools/dependencies/update-npm-lock.sh}"
         export NIX_SSL_CERT_FILE="''${NIX_SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
@@ -184,7 +174,6 @@
     updateShell = pkgs.mkShell {
       inputsFrom = [ backend recordingPackage ];
       packages = [ pkgs.git pkgs.cacert pkgs.prefetch-npm-deps ];
-      WASM_TEMPLATE_SRC = wasm-template.outPath;
     };
   in {
     packages.${system} = {
@@ -205,8 +194,6 @@
       review-dates = reviewDates;
       update-locks = updateLocks;
       inherit (pkgs) prefetch-npm-deps;
-      wasm-reference = wasmReference;
-      wasm-reference-deps-update = wasmReference.mitmCache.updateScript;
       gradle-deps-update = recordingPackage.mitmCache.updateScript;
     };
     nixosModules.server = import ./nix/server/default.nix;
@@ -225,7 +212,6 @@
       dependency-locks = lockCheck;
       schema = docs.schemaCheck;
       structure = structureCheck;
-      wasm-reference = wasmReference;
       site = site;
     };
     apps.${system} = {

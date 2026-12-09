@@ -5,7 +5,7 @@ on:
       target:
         description: Dependency target
         type: choice
-        options: [all, web, backend, reference]
+        options: [all, web, backend]
         default: all
       gradle_only:
         description: Refresh only Maven dependency recording

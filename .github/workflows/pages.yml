@@ -19,11 +19,11 @@ jobs:
           persist-credentials: false
       - name: Require committed dependency locks
         run: |
-          for file in flake.lock nix/wasm-reference/npm/package-lock.json nix/wasm-reference/npm/cache.hash nix/compose-catalogue/npm/package-lock.json nix/compose-catalogue/npm/cache.hash; do
+          for file in flake.lock nix/server/backend-deps.json nix/compose-catalogue/npm/package-lock.json nix/compose-catalogue/npm/cache.hash; do
             git ls-files --error-unmatch "$file" >/dev/null
             test -s "$file"
           done
-          for file in nix/wasm-reference/deps.json nix/compose-catalogue/deps.json; do
+          for file in nix/compose-catalogue/deps.json; do
             git ls-files --error-unmatch "$file" >/dev/null
             python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert any(not k.startswith("!") for k in d)' "$file"
           done

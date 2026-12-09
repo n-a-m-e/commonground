@@ -20,7 +20,6 @@
       "inputs": {
         "nixpkgs": "nixpkgs",
         "sphinx-needs-src": "sphinx-needs-src",
-        "wasm-template": "wasm-template",
         "tor-kmp-src": "tor-kmp-src"
       }
     },
@@ -38,23 +37,6 @@
         "owner": "useblocks",
         "repo": "sphinx-needs",
         "rev": "997455ebddbf07674c74b04c8e29fb6b400f1efc",
-        "type": "github"
-      }
-    },
-    "wasm-template": {
-      "flake": false,
-      "locked": {
-        "lastModified": 1796379556,
-        "narHash": "sha256-k/a196A9WFbTO9gfDom1oxTQH6P1HsidgP9mOqoIg6c=",
-        "owner": "Kotlin",
-        "repo": "kotlin-wasm-compose-template",
-        "rev": "15114d6b913b0d7f27a34959691eee00951ad7a0",
-        "type": "github"
-      },
-      "original": {
-        "owner": "Kotlin",
-        "repo": "kotlin-wasm-compose-template",
-        "rev": "15114d6b913b0d7f27a34959691eee00951ad7a0",
         "type": "github"
       }
     },

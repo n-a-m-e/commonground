@@ -1,6 +1,6 @@
 # Native Nixpkgs Gradle and npm dependency caches. Production and test distributions stay separate.
 { lib, callPackage, fetchNpmDeps, fetchurl, gradle, jdk, python312, nodejs,
-  binaryen, tor, src, depsFile, lockDir, reference ? false,
+  binaryen, tor, src, depsFile, lockDir,
   conformance ? false, matrix ? false, dependencyCache ? null, torNative ? null }:
 let
   npmLock = lockDir + "/package-lock.json";
@@ -14,14 +14,13 @@ let
     hash = "sha256-F8Ucdb6z3x8JXaaLyDajMShybNqgjglpc8ScyYH1fhc=";
   };
   dist = "webApp/build/dist/wasmJs/productionExecutable";
-  module = if reference then "reference" else "commonground";
   webTask = ":webApp:wasmJsBrowserDistribution";
   testTasks = ":core:jvmTest :sqlProbe:jvmTest :sqlProbe:wasmJsBrowserDistribution";
   matrixTasks = ":matrixProbe:jvmTest :matrixProbe:wasmJsBrowserDistribution";
   matrixDist = "tests/integration/matrix/build/dist/wasmJs/productionExecutable";
-  recordingTasks = webTask + lib.optionalString (!reference) (" " + testTasks);
+  recordingTasks = webTask + " " + testTasks;
 in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
-  pname = if matrix then "commonground-matrix-candidate" else if reference then "commonground-wasm-reference-npm" else if conformance then "commonground-web-conformance" else "commonground-compose-catalogue";
+  pname = if matrix then "commonground-matrix-candidate" else if conformance then "commonground-web-conformance" else "commonground-compose-catalogue";
   inherit src;
   nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ] ++ lib.optional matrix tor;
   passthru = { inherit npmCache; };
@@ -37,10 +36,8 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     "-Porg.gradle.java.installations.paths=${jdk.home}"
     "-Pkotlin.js.nodeJsToolchainMode=preinstalled"
     "-Pkotlin.js.nodeJsToolchainPreinstalledExecutable=${nodejs}/bin/node"
-  ] ++ lib.optional (!reference) (if matrix then "-Pcg.scope=matrix" else "-Pcg.scope=web");
-  postPatch = lib.optionalString reference ''
-    python3 ${./wasm-reference/web-only.py}
-  '' + ''
+  ] ++ [ (if matrix then "-Pcg.scope=matrix" else "-Pcg.scope=web") ];
+  postPatch = ''
     cat ${../tools/build/wasm-tools.gradle.kts} >> build.gradle.kts
     printf '\n%s\n' 'kotlin.js.yarn=false' >> gradle.properties
     mkdir -p kotlin-js-store/wasm
@@ -87,7 +84,7 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     mkdir -p "$out"
     ${lib.optionalString (!conformance && !matrix) ''
       test -s ${dist}/index.html
-      test -s ${dist}/${module}.mjs
+      test -s ${dist}/commonground.mjs
       test -s ${dist}/importmap-loader.js
       find ${dist} -type f -name '*.wasm' -print -quit | grep -q .
       cp -r ${dist}/. "$out/"

@@ -9,13 +9,11 @@ cd "$(git rev-parse --show-toplevel)"
 git diff --exit-code HEAD
 case "$gradle_only" in true|false) ;; *) exit 2;; esac
 web=(nix/compose-catalogue/deps.json nix/compose-catalogue/npm/package-lock.json nix/compose-catalogue/npm/cache.hash)
-reference=(nix/wasm-reference/deps.json nix/wasm-reference/npm/package-lock.json nix/wasm-reference/npm/cache.hash)
 backend=(nix/server/backend-deps.json)
 case "$target" in
   matrix|web) locks=("${web[@]}");;
   backend) locks=("${backend[@]}");;
-  reference) locks=("${reference[@]}");;
-  all) locks=("${web[@]}" "${reference[@]}" "${backend[@]}");;
+  all) locks=("${web[@]}" "${backend[@]}");;
   *) exit 2;;
 esac
 args=("$target")

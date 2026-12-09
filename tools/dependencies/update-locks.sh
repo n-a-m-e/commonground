@@ -2,7 +2,7 @@
 # Network-enabled maintenance. Invoke via nix run .#update-locks.
 set -euo pipefail
 usage() {
-  echo "Usage: nix run .#update-locks -- [all|web|backend|reference|matrix] [--gradle-only]"
+  echo "Usage: nix run .#update-locks -- [all|web|backend|matrix] [--gradle-only]"
   echo "       nix run .#update-locks -- --check-source"
   echo "Change explicit upstream pins in flake.nix and run nix flake lock before refreshing dependency locks."
 }
@@ -11,7 +11,7 @@ gradle_only=false
 check_only=false
 for arg in "$@"; do
     case "$arg" in
-        all|web|backend|reference|matrix) target="$arg" ;;
+        all|web|backend|matrix) target="$arg" ;;
         --gradle-only) gradle_only=true ;;
         --check-source) check_only=true ;;
         -h|--help) usage; exit 0 ;;
@@ -77,16 +77,13 @@ if [[ "$check_only" == true ]]; then exit 0; fi
 nix flake check --no-build --no-update-lock-file
 targets=()
 case "$target" in
-    all) targets=(reference web backend) ;;
+    all) targets=(web backend) ;;
     *) targets=("$target") ;;
 esac
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 for kind in "${targets[@]}"; do
-    if [[ "$kind" == reference ]]; then
-        dir=nix/wasm-reference
-        attr=wasm-reference-deps-update
-    elif [[ "$kind" == matrix ]]; then
+    if [[ "$kind" == matrix ]]; then
         dir=nix/compose-catalogue
         attr=matrix-deps-update
     elif [[ "$kind" == backend ]]; then
@@ -106,4 +103,4 @@ for kind in "${targets[@]}"; do
     python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert any(not k.startswith("!") for k in d); assert not any(x in json.dumps(d) for x in ("registry.yarnpkg.com","registry.npmjs.org","nodejs.org/dist")), "Unexpected tool/registry download in Maven lock"' "$(if [[ "$kind" == backend ]]; then echo "$dir/backend-deps.json"; else echo "$dir/deps.json"; fi)"
 done
 echo "Review the proposed lock changes before committing:"
-git diff HEAD -- nix/server/backend-deps.json flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm
+git diff HEAD -- nix/server/backend-deps.json flake.lock nix/compose-catalogue/deps.json nix/compose-catalogue/npm
