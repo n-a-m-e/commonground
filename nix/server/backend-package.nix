@@ -7,8 +7,6 @@
   sourceRoot = "source";
   nativeBuildInputs = [ gradle jdk python3 makeWrapper ];
   JAVA_HOME = jdk.home;
-  # Initial candidate copied from the verified split reference; verify against
-  # this narrower project before claiming the backend build is verified.
   gradleBuildTask = ":server:installDist";
   gradleCheckTask = ":server:test";
   gradleUpdateTask = ":server:installDist :server:test";
@@ -30,10 +28,11 @@
   '';
   installPhase = ''
     runHook preInstall
-    mkdir -p "$out/lib" "$out/bin"
-    cp server/build/install/commonground-server/lib/*.jar "$out/lib/"
-    makeWrapper ${jdk}/bin/java "$out/bin/commonground-server" \
-      --add-flags "-cp '$out/lib/*' commonground.server.MainKt"
+    # Consume Gradle's standard distribution and generated Unix launcher.
+    mkdir -p "$out"
+    cp -r server/build/install/commonground-server/. "$out/"
+    patchShebangs "$out/bin"
+    wrapProgram "$out/bin/commonground-server" --set JAVA_HOME "${jdk.home}"
     python3 - "$out/lib" <<'PY'
     import pathlib, sys, zipfile
     for p in pathlib.Path(sys.argv[1]).glob("*.jar"):
