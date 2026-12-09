@@ -15,6 +15,9 @@ on:
       - 'nix/wasm-build.nix'
       - 'tools/dependencies/**'
       - 'tools/build/**'
+concurrency:
+  group: matrix-candidate-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
   actions: read

@@ -1,6 +1,6 @@
 # Native Nixpkgs Gradle and npm dependency caches. Production and test distributions stay separate.
 { lib, callPackage, fetchNpmDeps, fetchurl, gradle, jdk, python312, nodejs,
-  binaryen, src, depsFile, lockDir, reference ? false,
+  binaryen, tor, src, depsFile, lockDir, reference ? false,
   conformance ? false, matrix ? false, dependencyCache ? null }:
 let
   npmLock = lockDir + "/package-lock.json";
@@ -23,7 +23,7 @@ let
 in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   pname = if matrix then "commonground-matrix-candidate" else if reference then "commonground-wasm-reference-npm" else if conformance then "commonground-web-conformance" else "commonground-compose-catalogue";
   inherit src;
-  nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ];
+  nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ] ++ lib.optional matrix tor;
   passthru = { inherit npmCache; };
   gradleBuildTask = if matrix then matrixTasks else if conformance then testTasks else webTask;
   gradleUpdateTask = if matrix then matrixTasks else recordingTasks;
@@ -116,7 +116,7 @@ PY
 import xml.etree.ElementTree as ET
 from pathlib import Path
 base = Path("tests/integration/matrix/build/test-results/jvmTest")
-for name, count in (("MatrixProbeTest", 2), ("TorTransportTest", 2)):
+for name, count in (("MatrixProbeTest", 2), ("TorTransportTest", 4)):
     suite = ET.parse(base / ("TEST-commonground.matrix." + name + ".xml")).getroot()
     assert int(suite.attrib["tests"]) == count, (name, suite.attrib)
     assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib

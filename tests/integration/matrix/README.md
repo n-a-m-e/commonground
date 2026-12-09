@@ -19,8 +19,11 @@ approval or release is possible. A normal web/backend build excludes this projec
 The JVM candidate uses Trixnity's injected Ktor OkHttp engine with explicit
 loopback SOCKS, no redirects or direct fallback. Tests verify no direct socket
 reaches a reachable local listener when the proxy is absent; a fixture SOCKS5
-server verifies the unresolved hostname and returns rejection. They do not
-exercise a real Tor circuit, Tor bootstrap, client E2EE or production data.
+server verifies the unresolved hostname and returns rejection. A positive SOCKS
+fixture also returns an actual HTTP Matrix response through the injected engine.
+The pinned Nix Tor daemon is started with DisableNetwork=1; the client must fail
+without reaching a direct listener both while the daemon runs and after shutdown.
+These tests do not exercise a live Tor circuit, Tor bootstrap, client E2EE or production data.
 Real Tor/tor-kmp lifecycle, positive routing, isolation, reconnect, and browser
 TorJS support must be separately verified before production use.
 
