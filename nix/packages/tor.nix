@@ -1,13 +1,13 @@
 # Native tor-kmp packaging; not yet connected to application networking.
 # Source comes from the reviewed root flake input; no nested flake or impure evaluation.
 { pkgs, src }:
-let
-  source = builtins.path { path = src; name = "tor-kmp-native-991d6c0"; };
-in pkgs.rustPlatform.buildRustPackage {
+pkgs.rustPlatform.buildRustPackage {
   pname = "commonground-tor-kmp-native-probe";
   version = "0.1.0-991d6c0";
-  src = source;
-  cargoLock.lockFile = source + "/Cargo.lock";
+  inherit src;
+  # The flake input is already a realised, hash-verified store path. Do not
+  # re-import its subtree with builtins.path during pure evaluation.
+  cargoLock.lockFile = src + "/Cargo.lock";
   buildFeatures = [ "jni" ];
   cargoBuildFlags = [ "--locked" "--lib" ];
   nativeBuildInputs = with pkgs; [ pkg-config cmake perl jdk binutils ];
