@@ -13,16 +13,14 @@ on:
         default: false
   pull_request:
     paths:
-      - 'tools/dependencies/update-locks.sh'
-      - 'tools/dependencies/update-npm-lock.sh'
+      - 'tools/dependencies/**'
       - 'flake.nix'
       - '.github/actions/setup-nix/**'
       - '.github/workflows/dependency-maintenance.yml'
   push:
     branches: [main]
     paths:
-      - 'tools/dependencies/update-locks.sh'
-      - 'tools/dependencies/update-npm-lock.sh'
+      - 'tools/dependencies/**'
       - 'flake.nix'
       - '.github/actions/setup-nix/**'
       - '.github/workflows/dependency-maintenance.yml'
@@ -68,11 +66,7 @@ jobs:
           TARGET: ${{ inputs.target }}
           GRADLE_ONLY: ${{ inputs.gradle_only }}
           USE_BWRAP: '0'
-        run: |
-          args=("$TARGET")
-          if [[ "$GRADLE_ONLY" == true ]]; then args+=(--gradle-only); fi
-          nix run .#update-locks --no-update-lock-file -- "${args[@]}"
-          git diff HEAD -- nix/server/backend-deps.json flake.lock nix/wasm-reference/deps.json nix/wasm-reference/npm nix/compose-catalogue/deps.json nix/compose-catalogue/npm > dependency-locks.patch
+        run: bash tools/dependencies/record-candidate.sh "$TARGET" candidate "$GRADLE_ONLY"
       - name: Validate candidate locks in native sandbox
         run: |
           nix flake check --no-update-lock-file --option sandbox true --print-build-logs
@@ -82,20 +76,9 @@ jobs:
           nix run .#browser-smoke --no-update-lock-file -- result-site
           nix build .#web-conformance --no-update-lock-file --option sandbox true --out-link result-web-conformance
           nix run .#browser-smoke --no-update-lock-file -- result-web-conformance --sql-probe
-          git rev-parse HEAD > candidate-base.txt
       - name: Publish reviewed-by-CI candidate files for human review
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: verified-dependency-lock-candidates
-          path: |
-            candidate-base.txt
-            dependency-locks.patch
-            flake.lock
-            nix/server/backend-deps.json
-            nix/wasm-reference/deps.json
-            nix/wasm-reference/npm/package-lock.json
-            nix/wasm-reference/npm/cache.hash
-            nix/compose-catalogue/deps.json
-            nix/compose-catalogue/npm/package-lock.json
-            nix/compose-catalogue/npm/cache.hash
+          path: candidate/
           if-no-files-found: error

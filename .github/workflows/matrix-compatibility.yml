@@ -40,19 +40,7 @@ jobs:
         env:
           CG_MATRIX_CANDIDATE: '1'
           USE_BWRAP: '0'
-        run: |
-          set -euo pipefail
-          nix run .#update-locks --no-update-lock-file -- matrix
-          mkdir candidate
-          cp nix/compose-catalogue/deps.json candidate/
-          cp nix/compose-catalogue/npm/{package-lock.json,cache.hash} candidate/
-          git rev-parse HEAD > candidate/commit.txt
-          git diff --name-only HEAD | while IFS= read -r file; do
-            case "$file" in
-              nix/compose-catalogue/deps.json|nix/compose-catalogue/npm/package-lock.json|nix/compose-catalogue/npm/cache.hash) ;;
-              *) echo "Unexpected change: $file"; exit 1 ;;
-            esac
-          done
+        run: bash tools/dependencies/record-candidate.sh matrix candidate
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: matrix-candidate-${{ matrix.recorder }}
@@ -83,9 +71,9 @@ jobs:
           mkdir -p evidence
           test "$(cat candidate-a/commit.txt)" = "$(git rev-parse HEAD)"
           diff -r candidate-a candidate-b
-          (cd candidate-a; sha256sum deps.json package-lock.json cache.hash) > evidence/candidate-sha256.txt
-          cp candidate-a/deps.json nix/compose-catalogue/
-          cp candidate-a/{package-lock.json,cache.hash} nix/compose-catalogue/npm/
+          (cd candidate-a; sha256sum -c candidate-sha256.txt)
+          cp candidate-a/candidate-sha256.txt evidence/
+          cp -r candidate-a/nix/compose-catalogue/. nix/compose-catalogue/
           nix build .#matrix-candidate --no-update-lock-file --option sandbox true --print-build-logs --out-link result-matrix 2>&1 | tee evidence/nix.log
           cp result-matrix/matrix-tests.txt evidence/
           nix run .#browser-smoke --no-update-lock-file -- result-matrix --matrix-probe 2>&1 | tee evidence/browser.log
