@@ -1,5 +1,5 @@
 # Native Matrix compatibility only; no browser toolchain or npm dependency.
-{ callPackage, gradle, jdk, python3, runtimeShell, src, depsFile, torNative, dependencyCache }
+{ callPackage, gradle, jdk, python3, runtimeShell, src, depsFile, torNative, dependencyCache }:
 (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   pname = "commonground-matrix-candidate";
   inherit src;
