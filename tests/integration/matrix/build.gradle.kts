@@ -39,3 +39,11 @@ dependencies {
     "jvmTestRuntimeOnly"(platform(libs.junit.bom))
     "jvmTestRuntimeOnly"(libs.junit.launcher)
 }
+
+// Candidate-only positive-routing harness; use ordinary Gradle JVM outputs.
+// Run explicitly outside the offline Nix compilation sandbox, with no credentials.
+tasks.register<Sync>("stageTorRouteProbe") {
+    from(tasks.named("jvmJar"))
+    from(configurations.named("jvmRuntimeClasspath"))
+    into(layout.buildDirectory.dir("tor-route-probe"))
+}

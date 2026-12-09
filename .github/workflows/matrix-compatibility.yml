@@ -1,6 +1,11 @@
 name: Matrix and Tor compatibility candidate
 on:
   workflow_dispatch:
+    inputs:
+      live_tor:
+        description: Explicitly run a credential-free public Tor routing check (network enabled)
+        type: boolean
+        default: false
   push:
     branches: [main]
     paths:
@@ -79,9 +84,18 @@ jobs:
           cp result-matrix/matrix-tests.txt evidence/
           test -s result-matrix/matrix-probe/matrixprobe.js
           find -L result-matrix/matrix-probe -type f -printf '%P\n' | LC_ALL=C sort > evidence/browser-files.txt
-          nix run .#browser-smoke --no-update-lock-file -- result-matrix --matrix-probe 2>&1 | tee evidence/browser.log
           nix hash path "$(readlink -f result-matrix)" > evidence/nar-hash.txt
           printf '%s\n' 'Candidate only; release_authorized=false' > evidence/status.txt
+      - name: Verify positive Tor routing outside the compilation sandbox
+        if: inputs.live_tor || contains(github.event.head_commit.message, '[verify-live-tor]')
+        run: |
+          set -euo pipefail
+          timeout 360 result-matrix/tor-route-probe/run 2>&1 | tee evidence/live-tor.log
+      - name: Exercise standard browser distribution
+        if: always() && !cancelled()
+        run: |
+          set -euo pipefail
+          nix run .#browser-smoke --no-update-lock-file -- result-matrix --matrix-probe 2>&1 | tee evidence/browser.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

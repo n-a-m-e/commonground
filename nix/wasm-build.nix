@@ -1,5 +1,5 @@
 # Native Nixpkgs Gradle and npm dependency caches. Production and test distributions stay separate.
-{ lib, callPackage, fetchNpmDeps, fetchurl, gradle, jdk, python312, nodejs,
+{ lib, callPackage, fetchNpmDeps, fetchurl, gradle, jdk, python312, nodejs, runtimeShell,
   binaryen, tor, src, depsFile, lockDir,
   conformance ? false, matrix ? false, dependencyCache ? null, torNative ? null, workspace ? false }:
 let
@@ -24,7 +24,7 @@ let
   dist = "webApp/build/dist/wasmJs/productionExecutable";
   webTask = ":webApp:wasmJsBrowserDistribution";
   testTasks = ":core:jvmTest :sqlProbe:jvmTest :sqlProbe:wasmJsBrowserDistribution";
-  matrixTasks = ":matrixProbe:jvmTest :matrixProbe:wasmJsBrowserDistribution";
+  matrixTasks = ":matrixProbe:jvmTest :matrixProbe:wasmJsBrowserDistribution :matrixProbe:stageTorRouteProbe";
   matrixDist = "tests/integration/matrix/build/dist/wasmJs/productionExecutable";
   recordingTasks = webTask + " " + testTasks + lib.optionalString workspace " :server:installDist :server:test";
 in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
@@ -144,7 +144,14 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
         commonground.matrix.UpstreamTorEngineTest#closedTorNeverFallsBack
       test -s ${matrixDist}/matrixprobe.js
       find ${matrixDist} -type f -name '*.wasm' -print -quit | grep -q .
-      mkdir -p "$out/matrix-probe"
+      mkdir -p "$out/matrix-probe" "$out/tor-route-probe/lib"
+      cp tests/integration/matrix/build/tor-route-probe/*.jar "$out/tor-route-probe/lib/"
+      install -Dm644 "$CG_TOR_NATIVE_LIBRARY" "$out/tor-route-probe/native/tor-kmp/native/linux-x86-64/libtorkmp.so"
+      cat > "$out/tor-route-probe/run" <<EOF
+#!${runtimeShell}
+exec ${jdk}/bin/java -cp "$out/tor-route-probe/native:$out/tor-route-probe/lib/*" commonground.matrix.TorRouteProbeKt
+EOF
+      chmod +x "$out/tor-route-probe/run"
       cp -r ${matrixDist}/. "$out/matrix-probe/"
       printf '%s\n' 'Matrix API, SOCKS controls, upstream Tor engine and source-built JNI JVM candidate tests passed' > "$out/matrix-tests.txt"
     ''}

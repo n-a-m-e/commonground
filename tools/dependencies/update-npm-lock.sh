@@ -39,7 +39,7 @@ gradle --no-daemon --no-configuration-cache --stacktrace "-Pcg.scope=$scope" :ko
 test -s kotlin-js-store/wasm/package-lock.json
 if [[ "$kind" == matrix ]]; then
     export CG_TOOLING_RECORD="$work/tooling-package-lock.json"
-    gradle --no-daemon --no-configuration-cache --stacktrace "-Pcg.scope=matrix" :kotlinWasmToolingSetup
+    gradle --no-daemon --no-configuration-cache --stacktrace --rerun-tasks "-Pcg.scope=matrix" :kotlinWasmToolingSetup
     test -s "$CG_TOOLING_RECORD"
     mkdir -p "$dest/tooling"
     NPM_FETCHER_VERSION=1 prefetch-npm-deps "$CG_TOOLING_RECORD" | tee "$work/tooling-prefetch.log"
