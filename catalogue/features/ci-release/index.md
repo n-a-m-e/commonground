@@ -4,19 +4,21 @@
 :id: F_CI_RELEASE
 :beneficiary: Both
 :status: Agreed
-:delivery: Planned
-:summary: Reduce repetitive work and catch defects before release.
-:approach: GitHub Actions, approved dependencies, tests, secret isolation and controlled release workflows.
+:delivery: In progress
+:summary: Block production release unless every shipped component is independently reproducible.
+:approach: Pinned Nix builds, independent byte-identical rebuilds, verified release manifests, integrity and readiness gates.
 :goals: G_INFRA, G_ARCH
 :uses: C_INFRA
 :compared_with: CMP_GITHUB
 :tracking: COM-61, COM-64, COM-21, COM-58, COM-59, COM-60
-:reviewed_on: 2026-12-06
+:reviewed_on: 2026-12-09
 :review_state: Seeded
 
-**Purpose.** Reduce repetitive work and catch defects before release.
+**Purpose.** Production releases require independently reproducible artifacts across all shipped platforms and infrastructure.
 
-**Technical approach.** GitHub Actions, approved dependencies, tests, secret isolation and controlled release workflows.
+**Technical approach.** Two clean independent builds per target, identical full artifact digests, same-revision receipts, reviewed locks, functional and security checks, and verification of distributed artifacts. Signing is separate from deterministic payload verification. Missing or mismatched evidence blocks production release. The public fictional catalogue remains a development preview. Runtime secrets and randomness are excluded from deterministic artifacts.
+
+**Evidence and limits.** The owner confirmed this mandatory prerequisite on 2026-12-09. Independent backend comparison passed in [run 48189675390](https://github.com/n-a-m-e/commonground/actions/runs/48189675390); web output hashes differed, and full native/closure verification and automated production release enforcement are outstanding. See [release policy](https://github.com/n-a-m-e/commonground/blob/main/docs/reproducible-releases.md).
 
 **Comparison.** Related reference records identify possible alternatives; precise equivalence and differences require review. 
 
