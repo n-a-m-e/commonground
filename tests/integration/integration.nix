@@ -2,9 +2,10 @@
 {
   name = if backend == null then "commonground-server-integration" else "commonground-full-server-integration";
   nodes = {
-    server = { pkgs, ... }: ({
+    server = { pkgs, ... }: {
       imports = [ ../../nix/server/default.nix ] ++ lib.optional (backend != null) ../../nix/server/backend-service.nix;
-      commonground.server.matrixServerName = "commonground.test";
+      commonground = { server.matrixServerName = "commonground.test"; }
+        // lib.optionalAttrs (backend != null) { backend.package = backend; };
       system.stateVersion = "26.05";
       virtualisation.memorySize = if backend == null then 2048 else 3072;
       virtualisation.cores = 2;
@@ -17,7 +18,7 @@
         '')
       ];
       services.matrix-synapse.enableRegistrationScript = true;
-    } // lib.optionalAttrs (backend != null) { commonground.backend.package = backend; });
+    };
     observer = { pkgs, ... }: {
       environment.systemPackages = [ pkgs.curl ];
     };
