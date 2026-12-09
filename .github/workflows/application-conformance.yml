@@ -6,6 +6,10 @@ on:
     paths:
       - '.github/workflows/application-conformance.yml'
       - 'nix/application-conformance.sh'
+      - 'nix/wasm-build.nix'
+      - 'nix/gradle-package.nix'
+      - 'nix/compose-catalogue/deps.json'
+      - 'nix/release-manifest.py'
 permissions:
   contents: read
   actions: read
@@ -65,6 +69,17 @@ jobs:
           name: ${{ matrix.package }}-verification
           path: evidence/receipt.json
           if-no-files-found: error
+      - name: Preserve cross-builder differences
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ${{ matrix.package }}-differences
+          path: |
+            evidence/*diff.txt
+            evidence/builder-*/files.txt
+            evidence/builder-*/nar-hash.txt
+            evidence/builder-*/output.tar
+          if-no-files-found: warn
   negative:
     needs: compare
     if: ${{ !cancelled() }}
