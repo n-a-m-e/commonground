@@ -30,17 +30,8 @@ jobs:
       - uses: ./.github/actions/setup-nix
         with:
           cache: ${{ github.event_name == 'pull_request' && 'read-only' || 'write' }}
-      - name: Run all native flake checks (Nix decides what to rebuild)
-        run: nix flake check --no-update-lock-file --option sandbox true --print-build-logs
-      - name: Check review dates outside cached derivations
-        run: nix run .#review-dates --no-update-lock-file -- --as-of "$(TZ=Australia/Sydney date +%F)"
-      - name: Materialize checked site
-        run: nix build .#site --no-update-lock-file --option sandbox true --out-link result-site
-      - name: Browser smoke test using Nix-provided Playwright and browsers
-        run: |
-          nix run .#browser-smoke --no-update-lock-file -- result-site
-          nix build .#web-conformance --no-update-lock-file --option sandbox true --out-link result-web-conformance
-          nix run .#browser-smoke --no-update-lock-file -- result-web-conformance --sql-probe
+      - name: Verify native checks and browser preview
+        run: bash tools/build/verify-preview.sh
       - name: Save verified output
         uses: actions/upload-artifact@v4
         with:

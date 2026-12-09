@@ -114,9 +114,9 @@ jobs:
             evidence/builder-*/files.txt
             evidence/builder-*/wasm-stages.txt
             evidence/builder-*/nar-hash.txt
-            evidence/builder-*/output.tar
+            evidence/builder-*/output.nar
             evidence/builder-*/site-nar-hash.txt
-            evidence/builder-*/site.tar
+            evidence/builder-*/site.nar
           if-no-files-found: warn
   negative:
     needs: compare

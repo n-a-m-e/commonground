@@ -52,10 +52,10 @@ case "$mode" in
     # Nix --rebuild checks a new local build against the previous result;
     # it must not merely substitute a verified output.
     out=$(nix build ".#$target" --no-link --no-update-lock-file --print-out-paths)
-    tar -C "$out" -cf "$evidence/initial-output.tar" .
+    nix-store --dump "$out" > "$evidence/initial-output.nar"
     if ! build ".#$target" --rebuild --keep-failed 2>&1 | tee "$evidence/rebuild.log"; then
       if [[ -d "$out.check" ]]; then
-        tar -C "$out.check" -cf "$evidence/rebuild-output.tar" .
+        nix-store --dump "$out.check" > "$evidence/rebuild-output.nar"
         (cd "$out.check"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$evidence/rebuild-files.txt"
         nix shell github:NixOS/nixpkgs/300bae71132bafa9129482de1f63f66e7dd22543#diffoscope --command diffoscope --text "$evidence/local-diff.txt" --max-report-size 10000000 "$out" "$out.check" || true
       else
@@ -63,7 +63,7 @@ case "$mode" in
       fi
       exit 1
     fi
-    rm "$evidence/initial-output.tar"
+    rm "$evidence/initial-output.nar"
     case "$target" in
       web) task=':webApp:compileKotlinWasmJs';;
       web-conformance) task=':sqlProbe:compileKotlinWasmJs';;
@@ -85,7 +85,7 @@ case "$mode" in
     out=$(nix build ".#$target" --no-link --no-update-lock-file --print-out-paths)
     nix hash path --type sha256 "$out" > "$evidence/nar-hash.txt"
     (cd "$out"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$evidence/files.txt"
-    tar -C "$out" -cf "$evidence/output.tar" .
+    nix-store --dump "$out" > "$evidence/output.nar"
     if [[ "$target" == web ]]; then
       # The browser application requires its actual generated catalogue. Assemble
       # the real site on each builder and prove it contains the rebuilt web bytes.
@@ -94,7 +94,7 @@ case "$mode" in
       site=$(nix build .#site --no-link --no-update-lock-file --print-out-paths)
       (cd "$site"; sha256sum -c "$evidence/files.txt")
       nix hash path --type sha256 "$site" > "$evidence/site-nar-hash.txt"
-      tar -C "$site" -cf "$evidence/site.tar" .
+      nix-store --dump "$site" > "$evidence/site.nar"
     fi
     sha256sum -c "$evidence/inputs.txt"
     git diff --exit-code HEAD
@@ -109,13 +109,9 @@ case "$mode" in
         grep -F 'cargoBuildHook flags:' "$d/rebuild.log"
         grep -F 'tor-kmp native library loaded and JNI call returned 32 bytes' "$d/rebuild.log"
       fi
-      mkdir "$d/output"
-      python3 - "$d" <<'PY'
-import pathlib, sys, tarfile
-p=pathlib.Path(sys.argv[1])
-with tarfile.open(p/"output.tar") as a:
-    a.extractall(p/"output", filter="data")
-PY
+      # Check the canonical archive itself before restoring and rehashing its contents.
+      nix hash file --type sha256 "$d/output.nar" | cmp - "$d/nar-hash.txt"
+      nix-store --restore "$d/output" < "$d/output.nar"
       nix hash path --type sha256 "$d/output" | cmp - "$d/nar-hash.txt"
       (cd "$d/output"; sha256sum -c ../files.txt)
       (cd "$d/output"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) | cmp - "$d/files.txt"
@@ -136,13 +132,8 @@ PY
         d="$evidence/builder-$builder"
         browser_output="$d/output"
         if [[ "$target" == web ]]; then
-          mkdir "$d/site"
-          python3 - "$d" <<'PY'
-import pathlib, sys, tarfile
-p=pathlib.Path(sys.argv[1])
-with tarfile.open(p/"site.tar") as a:
-    a.extractall(p/"site", filter="data")
-PY
+          nix hash file --type sha256 "$d/site.nar" | cmp - "$d/site-nar-hash.txt"
+          nix-store --restore "$d/site" < "$d/site.nar"
           nix hash path --type sha256 "$d/site" | cmp - "$d/site-nar-hash.txt"
           (cd "$d/site"; sha256sum -c ../files.txt)
           browser_output="$d/site"

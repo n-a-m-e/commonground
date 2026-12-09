@@ -144,13 +144,8 @@ jobs:
       - name: Validate candidate locks in native sandbox
         if: inputs.target != 'webpack' && !contains(github.event.head_commit.message, '[verify-webpack]')
         run: |
-          nix flake check --no-update-lock-file --option sandbox true --print-build-logs
+          bash tools/build/verify-preview.sh
           nix build .#backend --no-update-lock-file --option sandbox true --print-build-logs
-          nix run .#review-dates --no-update-lock-file -- --as-of "$(TZ=Australia/Sydney date +%F)"
-          nix build .#site --no-update-lock-file --out-link result-site
-          nix run .#browser-smoke --no-update-lock-file -- result-site
-          nix build .#web-conformance --no-update-lock-file --option sandbox true --out-link result-web-conformance
-          nix run .#browser-smoke --no-update-lock-file -- result-web-conformance --sql-probe
       - name: Publish reviewed-by-CI candidate files for human review
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
