@@ -27,6 +27,9 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   gradleUpdateTask = recordingTasks;
   gradleFlags = [
     "--stacktrace" "--no-configuration-cache" "--no-build-cache"
+    "--no-parallel" "--max-workers=2"
+    "-Pkotlin.incremental=false" "-Pkotlin.incremental.js=false"
+    "-Dfile.encoding=UTF-8" "-Duser.language=en" "-Duser.country=US" "-Duser.timezone=UTC"
     "-Porg.gradle.java.installations.auto-download=false"
     "-Porg.gradle.java.installations.auto-detect=false"
     "-Porg.gradle.java.installations.paths=${jdk.home}"
@@ -43,6 +46,8 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     chmod u+w kotlin-js-store/wasm/package-lock.json
   '';
   preBuild = ''
+    export TZ=UTC LC_ALL=C.UTF-8 LANG=C.UTF-8
+    export BINARYEN_CORES=1
     export CG_NODE="${nodejs}/bin/node"
     "$CG_NODE" --version
     export CG_BINARYEN="${binaryen}/bin/wasm-opt"
