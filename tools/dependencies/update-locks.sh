@@ -53,7 +53,7 @@ if [[ "$target" == all || "$target" == web || "$check_only" == true ]]; then
 fi
 if [[ "$target" == all || "$target" == backend || "$check_only" == true ]]; then
     : "${CG_BACKEND_SRC:?Run through nix run .#update-locks}"
-    backend_paths=(server core gradle/libs.versions.toml settings.gradle.kts backend.gradle.kts gradle.properties)
+    backend_paths=(server core gradle/libs.versions.toml settings.gradle.kts build.gradle.kts gradle.properties)
     untracked="$(git ls-files --others --exclude-standard -- "${backend_paths[@]}")"
     if [[ -n "$untracked" ]]; then
         printf 'Untracked build inputs; add them to Git before recording:\n%s\n' "$untracked" >&2

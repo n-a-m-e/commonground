@@ -37,7 +37,7 @@
         ./core
         ./gradle/libs.versions.toml
         ./settings.gradle.kts
-        ./backend.gradle.kts
+        ./build.gradle.kts
         ./gradle.properties
       ];
     };

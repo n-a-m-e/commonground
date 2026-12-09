@@ -39,5 +39,4 @@ if (scope == "matrix") {
         project(":sqlProbe").projectDir = file("shared/data")
     }
     if (scope != "web") include(":server")
-    if (scope == "backend") rootProject.buildFileName = "backend.gradle.kts"
 }
