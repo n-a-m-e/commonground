@@ -33,9 +33,22 @@ cases = [
     ("unreviewed-release", valid.replace(feature, feature.replace(":delivery: Planned", ":delivery: Released").replace(":review_state: Reviewed", ":review_state: Seeded")), ("review_state",)),
     ("invalid-date-format", valid.replace("2026-01-01", "not-a-date"), ("reviewed_on",)),
     ("invalid-comparison-url", valid.replace("https://example.org", "http://example.org"), ("source_url",)),
-    ("wrong-id-prefix", valid.replace(":id: F_TEST", ":id: G_FEATURE"), ("G_FEATURE",)),
     ("duplicate-id", valid + feature, ("F_TEST",)),
 ]
+# Each declared type must reject an ID valid globally but belonging to another type.
+for kind, prefix in {
+    "goal": "G_", "feature": "F_", "component": "C_", "comparison": "CMP_",
+    "requirement": "R_", "decision": "D_", "testcase": "T_",
+}.items():
+    wrong_id = "F_WRONG" if kind == "goal" else "G_WRONG"
+    # Keep the valid fixture intact, adding one record with a wrong type prefix.
+    extra = record(kind, "Wrong prefix", wrong_id,
+                   **({"source_url": "https://example.org"} if kind == "comparison" else
+                      {"summary": "Summary", "approach": "Approach", "tracking": "COM-1",
+                       "beneficiary": "Both", "status": "Agreed", "delivery": "Planned",
+                       "goals": "G_TEST", "uses": "C_TEST", "compared_with": "CMP_TEST"}
+                       if kind == "feature" else {}))
+    cases.append((f"wrong-id-prefix-{kind}", valid + extra, (wrong_id,)))
 with tempfile.TemporaryDirectory() as temp:
     root = pathlib.Path(temp)
     for name, body, expected in cases:

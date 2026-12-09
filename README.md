@@ -1,26 +1,14 @@
 # CommonGround
 
-Working codename for an experimental community and communication platform.
+Experimental community and communication platform. The goal is minimal application-specific glue around maintained upstream libraries.
 
-## Current priority: documentation first (COM-75)
+- [Public feature catalogue](https://n-a-m-e.github.io/commonground/features/) — canonical public goals, features, comparisons and requirements. Seeded records are not a complete audited inventory.
+- [Fictional application previews](https://n-a-m-e.github.io/commonground/) — exploratory Compose Material 3 screens and connected-role simulation, not security enforcement or real messaging.
+- [Repository architecture](docs/repository-architecture.md) and [current build commands](docs/nix-build-foundation.md).
+- [YouTrack](https://lsi.youtrack.cloud/issues/COM) — authoritative decisions and requirements.
 
-The current authorised development scope is the structured public catalogue, not new application or mockup functionality. See the [feature catalogue source](catalogue/index.md) and [maintenance instructions](catalogue/maintenance.md).
+The current owner-authorised work includes the catalogue, fictional previews, native NixOS server tests, and integration of upstream libraries. No production deployment, real user data, paid runtime or release is authorised. See [development instructions](AGENTS.md) and [release policy](docs/reproducible-releases.md).
 
-- Intended catalogue: https://n-a-m-e.github.io/commonground/features/ (deployment must be verified).
-- Planning and decisions: [YouTrack](https://lsi.youtrack.cloud/issues/COM).
-- Public records: one canonical feature with links to multiple goals, shared components, comparisons and evidence. Initial records are seeded, not a complete audited feature inventory.
-- Application development resumes only after owner review and approval of COM-75. Backend and paid runtime require separate COM-67 approval.
+The backend and client share one Gradle workspace and reviewed Maven lock. Native NixOS tests exercise PostgreSQL, Synapse and the internal Ktor service. Matrix/Tor client compatibility is still a candidate; the upstream native engine has successfully routed a credential-free Matrix request through Tor on a prior revision, but browser serializer compatibility and privacy/release verification remain incomplete.
 
 Project-wide licensing and final branding are pending governance decisions.
-
-## Existing design previews
-
-This repository contains the organisation, parent and child mockups, shared Material 3 UI, fictional models and interactive Artboard previews. The screens are exploratory; standalone previews have isolated local state. The **Five connected roles** preview shares one fictional scenario across five role panels. No real permissions or messaging are implemented.
-
-See [mockup scope](docs/mockup-scope.md) and [build foundation](docs/artboard-foundation.md).
-
-The existing gallery remains at https://n-a-m-e.github.io/commonground/. GitHub Actions validates catalogue and gallery, combines the static outputs and publishes one Pages artifact on main. Small direct documentation commits to main are authorised by the owner. Optional PR builds generate preview artifacts without deployment.
-
-## Connected scenario
-
-Open **Connected demo → Five connected roles** in Artboard. Verify both memberships, request a friendship, approve on both parent screens, send structured messages and revoke. Reset all five views starts over. See [connected scenario](docs/connected-scenario.md). No real backend or cross-device synchronisation.

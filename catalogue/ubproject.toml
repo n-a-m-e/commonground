@@ -49,42 +49,49 @@ nullable = true
 schema.type = "string"
 
 [needs.types.goal]
+id_regex = "^G_[A-Z0-9_]+$"
 title = "Goal"
 prefix = "G_"
 color = "#DDE8EA"
 style = "node"
 
 [needs.types.feature]
+id_regex = "^F_[A-Z0-9_]+$"
 title = "Feature"
 prefix = "F_"
 color = "#DDE8EA"
 style = "node"
 
 [needs.types.component]
+id_regex = "^C_[A-Z0-9_]+$"
 title = "Component"
 prefix = "C_"
 color = "#DDE8EA"
 style = "node"
 
 [needs.types.comparison]
+id_regex = "^CMP_[A-Z0-9_]+$"
 title = "Comparison"
 prefix = "CMP_"
 color = "#DDE8EA"
 style = "node"
 
 [needs.types.requirement]
+id_regex = "^R_[A-Z0-9_]+$"
 title = "Requirement"
 prefix = "R_"
 color = "#DDE8EA"
 style = "node"
 
 [needs.types.decision]
+id_regex = "^D_[A-Z0-9_]+$"
 title = "Decision"
 prefix = "D_"
 color = "#DDE8EA"
 style = "node"
 
 [needs.types.testcase]
+id_regex = "^T_[A-Z0-9_]+$"
 title = "Test"
 prefix = "T_"
 color = "#DDE8EA"
