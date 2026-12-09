@@ -2,7 +2,7 @@
   name = "commonground-server-integration";
   nodes = {
     server = { pkgs, ... }: {
-      imports = [ ../default.nix ];
+      imports = [ ../../nix/server/default.nix ];
       commonground.server.matrixServerName = "commonground.test";
       system.stateVersion = "26.05";
       virtualisation.memorySize = 2048;

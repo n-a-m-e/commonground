@@ -3,7 +3,7 @@
   name = "commonground-backend-integration";
   nodes = {
     server = { pkgs, ... }: {
-      imports = [ ../default.nix ../backend-service.nix ];
+      imports = [ ../../nix/server/default.nix ../../nix/server/backend-service.nix ];
       commonground.server.matrixServerName = "commonground.test";
       commonground.backend.package = backend;
       system.stateVersion = "26.05";

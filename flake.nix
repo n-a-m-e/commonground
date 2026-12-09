@@ -167,10 +167,10 @@
     packages.${system} = {
       default = site;
       inherit backend;
-      backend-integration = pkgs.testers.runNixOSTest (import ./nix/server/tests/backend.nix { inherit backend; });
+      backend-integration = pkgs.testers.runNixOSTest (import ./tests/integration/backend.nix { inherit backend; });
       backend-deps-update = backend.mitmCache.updateScript;
       # Explicit VM target: separate from static Pages checks.
-      server-integration = pkgs.testers.runNixOSTest (import ./nix/server/tests/integration.nix);
+      server-integration = pkgs.testers.runNixOSTest (import ./tests/integration/integration.nix);
       inherit site documentation;
       catalogue-json = catalogueJson;
       web = composeCatalogue;
