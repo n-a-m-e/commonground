@@ -9,7 +9,7 @@ Nixpkgs supplies the pinned Gradle/JDK/Node/Binaryen toolchain, native gradle.fe
 - `nix build .#web-conformance`, `nix build .#backend`, `nix build .#tor-native`: actual test and native packages.
 - `nix build .#server-integration`, `nix build .#backend-integration`: disposable native NixOS VMs (KVM).
 - `nix run .#browser-smoke -- result`: real browser smoke against assembled site.
-- `nix run .#update-locks -- [all|web|backend] [--gradle-only]`: explicit network-enabled maintenance, not compilation. Review candidate locks before adoption. Matrix candidates use isolated CI only.
+- `nix run .#update-locks -- [all] [--gradle-only]`: explicit network-enabled maintenance, not compilation. Review candidate locks before adoption. Matrix candidates use isolated CI only.
 - `nix run .#review-dates -- --as-of YYYY-MM-DD`: time-dependent review check.
 
 ## Evidence and history
@@ -19,3 +19,5 @@ Actual web, SQLDelight and backend independent builds, comparisons, browser and 
 The documentation build uses pinned Nixpkgs Python packages and minimal native recipes for missing Sphinx-Needs dependencies. The public catalogue allowlist and independent release policy remain mandatory. See [release policy](reproducible-releases.md).
 
 Native Tor now uses the same independent conformance workflow as the application: two independent Cargo/JNI rebuilds and full artifact rehash/comparison, successful Tor-specific comparison in [48218164889](https://github.com/n-a-m-e/commonground/actions/runs/48218164889). The old standalone workflow and script were retired. This is not live Matrix routing verification.
+
+Unified workspace lock adopted from verified candidate run [48219183566](https://github.com/n-a-m-e/commonground/actions/runs/48219183566), artifact 16246056171, SHA-256 `46bdb9ede327b1dcae9a20d7cbee53074fd1b225412727cba56abc393b229233`. Both recorders matched and all three distributions passed sandbox builds and forced rebuilds, browser tests and backend runtime closure assertions. Client/backend use the same source snapshot, Maven lock and native Maven cache; runtime closures are distinct. Only the isolated Matrix candidate scope remains. New revision requires independent regression verification.

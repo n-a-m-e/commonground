@@ -1,5 +1,5 @@
 # Native Nixpkgs Gradle and npm dependency caches. Production and test distributions stay separate.
-{ lib, callPackage, fetchNpmDeps, fetchurl, gradle, jdk, python312, nodejs, runtimeShell,
+{ lib, callPackage, fetchNpmDeps, fetchurl, prefetch-npm-deps, gradle, jdk, python312, nodejs, runtimeShell,
   binaryen, tor, src, depsFile, lockDir,
   conformance ? false, matrix ? false, dependencyCache ? null, torNative ? null, webpack ? matrix }:
 let
@@ -30,7 +30,7 @@ let
 in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   pname = if matrix then "commonground-matrix-candidate" else if conformance then "commonground-web-conformance" else "commonground-compose-catalogue";
   inherit src;
-  nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ] ++ lib.optional matrix tor;
+  nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ] ++ lib.optional matrix tor ++ lib.optional webpack prefetch-npm-deps;
   passthru = { inherit npmCache; };
   gradleBuildTask = if matrix then matrixTasks else if conformance then testTasks else webTask;
   gradleUpdateTask = if matrix then matrixTasks else if webpack then webTask else recordingTasks;
@@ -81,6 +81,13 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
       cp -r ${toolingCache}/. "$npm_config_cache/"
       chmod -R u+w "$npm_config_cache"
       export CG_TOOLING_LOCK="${toolingDir}/package-lock.json"
+      # Reuse Nixpkgs npm Git-dependency handling (Karma fork in Kotlin tooling).
+      # Its patched pacote uses the nested upstream lock rather than npm install
+      # resolving a fresh dev-dependency graph. No network or integrity bypass.
+      export NIX_NODEJS_BUILDNPMPACKAGE=1
+      export prefetchNpmDeps="${prefetch-npm-deps}/bin/prefetch-npm-deps"
+      export npmDeps="${toolingCache}" CACHE_MAP_PATH="$TMPDIR/tooling-cache-map"
+      "$prefetchNpmDeps" --map-cache
     '' }
     ${lib.optionalString (webpack && toolingCache == null) ''
       echo "Webpack tooling lock must be recorded first" >&2
