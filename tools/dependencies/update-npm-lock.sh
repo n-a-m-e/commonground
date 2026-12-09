@@ -43,14 +43,8 @@ if [[ "$kind" == matrix ]]; then
     test -s "$CG_TOOLING_RECORD"
     mkdir -p "$dest/tooling"
     NPM_FETCHER_VERSION=1 prefetch-npm-deps "$CG_TOOLING_RECORD" | tee "$work/tooling-prefetch.log"
-    grep -E '^sha256-[A-Za-z0-9+/]{43}=
-NPM_FETCHER_VERSION=1 prefetch-npm-deps kotlin-js-store/wasm/package-lock.json | tee "$work/prefetch.log"
-grep -E '^sha256-[A-Za-z0-9+/]{43}=$' "$work/prefetch.log" | tail -1 > "$work/cache.hash"
-test -s "$work/cache.hash"
-# Publish the pair only after prefetch succeeded.
-cp kotlin-js-store/wasm/package-lock.json "$dest/package-lock.json"
-cp "$work/cache.hash" "$dest/cache.hash"
- "$work/tooling-prefetch.log" | tail -1 > "$dest/tooling/cache.hash"
+    grep -E '^sha256-[A-Za-z0-9+/]{43}=$' "$work/tooling-prefetch.log" | tail -1 > "$dest/tooling/cache.hash"
+    test -s "$dest/tooling/cache.hash"
     cp "$CG_TOOLING_RECORD" "$dest/tooling/package-lock.json"
     git -C "$repo" add -N "$dest/tooling/cache.hash" "$dest/tooling/package-lock.json"
 fi
