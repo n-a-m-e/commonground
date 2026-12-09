@@ -30,37 +30,17 @@ jobs:
       - uses: ./.github/actions/setup-nix
         with:
           cache: ${{ github.event_name == 'pull_request' && 'read-only' || 'write' }}
-      - name: Start build performance report
-        run: |
-          {
-            echo "## Nix build performance"
-            echo "Checkout: $(git rev-parse HEAD)"
-            echo "Hestia: enabled; first builds may substitute from upstream or Hestia."
-            echo "Historical pre-cache run 47739591074: 21m12s total (including 7m19s candidate lock generation)."
-            echo ""
-            echo "| Stage | Plan seconds | Build seconds | Output store path |"
-            echo "|---|---:|---:|---|"
-          } >> "$GITHUB_STEP_SUMMARY"
       - name: Run all native flake checks (Nix decides what to rebuild)
-        run: |
-          start=$(date +%s)
-          nix flake check --no-update-lock-file --option sandbox true --print-build-logs
-          echo "| All flake checks | — | $(( $(date +%s) - start )) | — |" >> "$GITHUB_STEP_SUMMARY"
+        run: nix flake check --no-update-lock-file --option sandbox true --print-build-logs
       - name: Check review dates outside cached derivations
         run: nix run .#review-dates --no-update-lock-file -- --as-of "$(TZ=Australia/Sydney date +%F)"
       - name: Materialize checked site
-        run: bash tools/build/ci-timed-build.sh site .#site result-site
-      - name: Measure same-runner warm build
-        run: |
-          bash tools/build/ci-timed-build.sh warm-site .#site result-site-warm
-          test "$(readlink -f result-site)" = "$(readlink -f result-site-warm)"
+        run: nix build .#site --no-update-lock-file --option sandbox true --out-link result-site
       - name: Browser smoke test using Nix-provided Playwright and browsers
         run: |
-          start=$(date +%s)
           nix run .#browser-smoke --no-update-lock-file -- result-site
           nix build .#web-conformance --no-update-lock-file --option sandbox true --out-link result-web-conformance
           nix run .#browser-smoke --no-update-lock-file -- result-web-conformance --sql-probe
-          echo "| Browser smoke | — | $(( $(date +%s) - start )) | — |" >> "$GITHUB_STEP_SUMMARY"
       - name: Save verified output
         uses: actions/upload-artifact@v4
         with:

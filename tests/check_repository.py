@@ -21,7 +21,7 @@ for name in ("flake.nix", "flake.lock", "settings.gradle.kts", "settings.gradle"
     expected = {"gradle/libs.versions.toml"} if name == "libs.versions.toml" else (set() if name == "settings.gradle" else {name})
     found = {p for p in tracked if Path(p).name == name}
     require(found == expected, f"Unexpected workspace inputs: {found ^ expected}")
-for name in ("canonical-importmap.py", "ci-timed-build.sh", "prepare-sql-worker.py", "sql-worker-LICENSE.txt", "test-canonical-importmap.py", "wasm-tools.gradle.kts"):
+for name in ("canonical-importmap.py", "prepare-sql-worker.py", "sql-worker-LICENSE.txt", "test-canonical-importmap.py", "wasm-tools.gradle.kts"):
     require(f"tools/build/{name}" in tracked, f"Missing migrated build utility: {name}")
     require(f"nix/{name}" not in tracked, f"Obsolete build utility location: {name}")
 require("shared/data/build.gradle.kts" in tracked, "Missing shared client data module")

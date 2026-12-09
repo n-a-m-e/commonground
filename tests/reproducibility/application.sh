@@ -70,6 +70,16 @@ case "$mode" in
     nix hash path --type sha256 "$out" > "$evidence/nar-hash.txt"
     (cd "$out"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$evidence/files.txt"
     tar -C "$out" -cf "$evidence/output.tar" .
+    if [[ "$target" == web ]]; then
+      # The browser application requires its actual generated catalogue. Assemble
+      # the real site on each builder and prove it contains the rebuilt web bytes.
+      build .#site 2>&1 | tee "$evidence/site-build.log"
+      build .#site --rebuild 2>&1 | tee "$evidence/site-rebuild.log"
+      site=$(nix build .#site --no-link --no-update-lock-file --print-out-paths)
+      (cd "$site"; sha256sum -c "$evidence/files.txt")
+      nix hash path --type sha256 "$site" > "$evidence/site-nar-hash.txt"
+      tar -C "$site" -cf "$evidence/site.tar" .
+    fi
     sha256sum -c "$evidence/inputs.txt"
     git diff --exit-code HEAD
     ;;
@@ -103,8 +113,25 @@ PY
       browser_args=()
       if [[ "$target" == web-conformance ]]; then browser_args+=(--sql-probe); fi
       for builder in a b; do
-        nix run .#browser-smoke --no-update-lock-file -- "$evidence/builder-$builder/output" "${browser_args[@]}" 2>&1 | tee "$evidence/browser-$builder.log"
+        d="$evidence/builder-$builder"
+        browser_output="$d/output"
+        if [[ "$target" == web ]]; then
+          mkdir "$d/site"
+          python3 - "$d" <<'PY'
+import pathlib, sys, tarfile
+p=pathlib.Path(sys.argv[1])
+with tarfile.open(p/"site.tar") as a:
+    a.extractall(p/"site", filter="data")
+PY
+          nix hash path --type sha256 "$d/site" | cmp - "$d/site-nar-hash.txt"
+          (cd "$d/site"; sha256sum -c ../files.txt)
+          browser_output="$d/site"
+        fi
+        nix run .#browser-smoke --no-update-lock-file -- "$browser_output" "${browser_args[@]}" 2>&1 | tee "$evidence/browser-$builder.log"
       done
+      if [[ "$target" == web ]]; then
+        cmp "$evidence/builder-a/site-nar-hash.txt" "$evidence/builder-b/site-nar-hash.txt"
+      fi
     fi
     python3 - "$target" "$evidence" <<'PY'
 import hashlib, json, os, pathlib, subprocess, sys
@@ -117,6 +144,8 @@ manifest = {
     "inputs": (p/"builder-a/inputs.txt").read_text().splitlines(),
     "files": (p/"builder-a/files.txt").read_text().splitlines(),
 }
+if target == "web":
+    manifest["site_nar_hash"] = (p/"builder-a/site-nar-hash.txt").read_text().strip()
 manifest_bytes = (json.dumps(manifest, sort_keys=True, separators=(",", ":"))+"\n").encode()
 (p/"candidate-manifest.json").write_bytes(manifest_bytes)
 (p/"receipt.json").write_text(json.dumps({
