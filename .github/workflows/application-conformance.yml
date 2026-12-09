@@ -17,7 +17,6 @@ on:
       - 'shared/**'
       - 'webApp/**'
       - 'server/**'
-      - 'sqlProbe/**'
       - 'tests/**'
 permissions:
   contents: read

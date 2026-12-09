@@ -29,6 +29,10 @@ rootProject.name = "commonground"
 val scope = providers.gradleProperty("cg.scope").orElse("all").get()
 require(scope in setOf("all", "web", "backend")) { "Unknown cg.scope: $scope" }
 include(":core")
-if (scope != "backend") include(":shared", ":webApp", ":sqlProbe")
+if (scope != "backend") {
+    include(":shared", ":webApp", ":sqlProbe")
+    // Preserve Kotlin/Wasm npm workspace identity until a reviewed lock refresh.
+    project(":sqlProbe").projectDir = file("shared/data")
+}
 if (scope != "web") include(":server")
 if (scope == "backend") rootProject.buildFileName = "backend.gradle.kts"

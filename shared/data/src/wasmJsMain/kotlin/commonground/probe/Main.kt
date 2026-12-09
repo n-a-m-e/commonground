@@ -5,6 +5,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.coroutines.asFlow
 import app.cash.sqldelight.driver.worker.WebWorkerDriver
 import commonground.probe.db.ProbeDatabase
+import commonground.data.LocalNoteRepository
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
@@ -24,10 +25,12 @@ fun main() {
         val driver = WebWorkerDriver(worker())
         try {
             ProbeDatabase.Schema.awaitCreate(driver)
-            val q = ProbeDatabase(driver).noteQueries
-            q.insertNote(2, "second")
-            q.insertNote(1, "first")
-            check(q.allNotes().awaitAsList().map { it.body } == listOf("first", "second"))
+            val db = ProbeDatabase(driver)
+            val q = db.noteQueries
+            val notes = LocalNoteRepository(db)
+            notes.insert(2, "second")
+            notes.insert(1, "first")
+            check(notes.list().map { it.body } == listOf("first", "second"))
             val rolledBack = runCatching {
                 q.transaction {
                     q.insertNote(3, "rollback")
@@ -36,7 +39,7 @@ fun main() {
             }
             check(rolledBack.exceptionOrNull()?.message == "probe rollback")
             check(q.allNotes().awaitAsList().map { it.id } == listOf(1L, 2L))
-            check(q.allNotes().asFlow().map { it.awaitAsList() }.first().size == 2)
+            check(notes.observeQuery().asFlow().map { it.awaitAsList() }.first().size == 2)
             // Observe the same query before and after a write; no sleeps or polling.
             withTimeout(10_000) {
                 coroutineScope {
@@ -50,7 +53,7 @@ fun main() {
                         }
                     }
                     initial.await()
-                    q.insertNote(3, "third")
+                    notes.insert(3, "third")
                     check(observed.await() == listOf(1L, 2L, 3L))
                 }
             }

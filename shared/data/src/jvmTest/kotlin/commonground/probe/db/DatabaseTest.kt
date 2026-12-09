@@ -4,6 +4,7 @@ import app.cash.sqldelight.async.coroutines.awaitAsList
 import app.cash.sqldelight.async.coroutines.awaitAsOne
 import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
+import commonground.data.LocalNoteRepository
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import java.nio.file.Files
@@ -17,10 +18,12 @@ class DatabaseTest {
         val driver = JdbcSqliteDriver(JdbcSqliteDriver.IN_MEMORY)
         try {
             ProbeDatabase.Schema.synchronous().create(driver)
-            val queries = ProbeDatabase(driver).noteQueries
-            queries.insertNote(2, "second")
-            queries.insertNote(1, "first")
-            assertEquals(listOf("first", "second"), queries.allNotes().awaitAsList().map { it.body })
+            val db = ProbeDatabase(driver)
+            val queries = db.noteQueries
+            val notes = LocalNoteRepository(db)
+            notes.insert(2, "second")
+            notes.insert(1, "first")
+            assertEquals(listOf("first", "second"), notes.list().map { it.body })
             assertFailsWith<IllegalStateException> {
                 val owner = Thread.currentThread()
                 queries.transaction {
@@ -31,7 +34,7 @@ class DatabaseTest {
                 }
             }
             assertEquals(listOf(1L, 2L), queries.allNotes().awaitAsList().map { it.id })
-            queries.deleteNote(1)
+            notes.delete(1)
             assertEquals("second", queries.allNotes().awaitAsOne().body)
         } finally { driver.close() }
     }
@@ -44,11 +47,11 @@ class DatabaseTest {
             val first = JdbcSqliteDriver("jdbc:sqlite:$file")
             try {
                 ProbeDatabase.Schema.synchronous().create(first)
-                ProbeDatabase(first).noteQueries.insertNote(1, "persisted")
+                LocalNoteRepository(ProbeDatabase(first)).insert(1, "persisted")
             } finally { first.close() }
             val second = JdbcSqliteDriver("jdbc:sqlite:$file")
             try {
-                assertEquals("persisted", ProbeDatabase(second).noteQueries.allNotes().awaitAsOne().body)
+                assertEquals("persisted", LocalNoteRepository(ProbeDatabase(second)).list().single().body)
             } finally { second.close() }
         } finally { Files.deleteIfExists(file); Files.deleteIfExists(dir) }
     }

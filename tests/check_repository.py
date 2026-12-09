@@ -24,8 +24,9 @@ for name in ("flake.nix", "flake.lock", "settings.gradle.kts", "settings.gradle"
 for name in ("canonical-importmap.py", "ci-timed-build.sh", "prepare-sql-worker.py", "sql-worker-LICENSE.txt", "test-canonical-importmap.py", "wasm-tools.gradle.kts"):
     require(f"tools/build/{name}" in tracked, f"Missing migrated build utility: {name}")
     require(f"nix/{name}" not in tracked, f"Obsolete build utility location: {name}")
+require("shared/data/build.gradle.kts" in tracked, "Missing shared client data module")
 for p in tracked:
-    require(not p.startswith(("experiments/", "nix/server/tests/")), f"Obsolete location: {p}")
+    require(not p.startswith(("experiments/", "nix/server/tests/", "sqlProbe/")), f"Obsolete location: {p}")
     require(p not in {"nix/TorBridge.java", "nix/verify-tor-native.sh", "nix/tor-native-probe.nix",
                       "nix/application-conformance.sh", "nix/update-locks.sh", "nix/update-npm-lock.sh",
                       "catalogue-tools/smoke_browser.py"}, f"Moved file reintroduced: {p}")

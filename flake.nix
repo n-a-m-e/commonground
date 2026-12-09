@@ -53,7 +53,6 @@
         ./core
         ./shared
         ./webApp
-        ./sqlProbe
         ./gradle
         ./build.gradle.kts
         ./settings.gradle.kts

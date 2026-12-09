@@ -75,7 +75,7 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     python3 "$TMPDIR/importmap-tests/test-canonical-importmap.py"
     # Kotlin emits import maps using an unspecified map iteration order.
     # Canonicalise only the parsed import mapping before assembling the output.
-    python3 ${../tools/build/canonical-importmap.py} ${if conformance then "sqlProbe/build/dist/wasmJs/productionExecutable" else dist}/importmap-loader.js
+    python3 ${../tools/build/canonical-importmap.py} ${if conformance then "shared/data/build/dist/wasmJs/productionExecutable" else dist}/importmap-loader.js
     mkdir -p "$out"
     ${lib.optionalString (!conformance) ''
       test -s ${dist}/index.html
@@ -95,14 +95,14 @@ for name in ("commonground.catalogue.CatalogueModelTest", "commonground.model.Co
     assert int(suite.attrib["tests"]) == 4, (name, suite.attrib)
     assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
 print("Actual CommonGround core: 8 tests executed, no failures/errors/skips")
-suite = ET.parse("sqlProbe/build/test-results/jvmTest/TEST-commonground.probe.db.DatabaseTest.xml").getroot()
+suite = ET.parse("shared/data/build/test-results/jvmTest/TEST-commonground.probe.db.DatabaseTest.xml").getroot()
 assert int(suite.attrib["tests"]) == 3, suite.attrib
 assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
 print("SQLDelight JVM: 3 database tests passed")
 PY
-      test -s sqlProbe/build/dist/wasmJs/productionExecutable/sqlprobe.mjs
+      test -s shared/data/build/dist/wasmJs/productionExecutable/sqlprobe.mjs
       mkdir -p "$out/sql-probe"
-      cp -r sqlProbe/build/dist/wasmJs/productionExecutable/. "$out/sql-probe/"
+      cp -r shared/data/build/dist/wasmJs/productionExecutable/. "$out/sql-probe/"
       printf '%s\n' '8 actual CommonGround core tests passed' > "$out/core-tests.txt"
       printf '%s\n' '3 SQLDelight JVM database tests passed' > "$out/sql-jvm-tests.txt"
       python3 ${../tools/build/prepare-sql-worker.py} ${sqlWorker} build/wasm/node_modules "$out/sql-probe"

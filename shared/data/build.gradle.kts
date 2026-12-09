@@ -1,4 +1,4 @@
-// Experimental browser fixture, not a product persistence implementation.
+// Shared client-local data; the executable is a test-only browser harness.
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinBrowserBundler
 
