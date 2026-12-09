@@ -16,7 +16,7 @@ sha256sum "$work/native/Cargo.lock" | cut -d ' ' -f1 > "$evidence/cargo-lock-sha
 sha256sum flake.lock > "$evidence/flake-lock.txt"
 # Native importCargoLock fetches checksummed crates; Cargo compiles in the Nix sandbox.
 # Require actual local compilation and JNI execution, not a substituted output.
-args=(--impure --file nix/tor-native-probe.nix --arg src "$work/native" --option sandbox true --max-jobs 2 --cores 4 --no-link --print-out-paths --print-build-logs)
+args=(--impure --file nix/packages/tor.nix --arg src "$work/native" --option sandbox true --max-jobs 2 --cores 4 --no-link --print-out-paths --print-build-logs)
 nix build "${args[@]}" 2>&1 | tee "$evidence/build.log"
 grep -F 'cargoBuildHook flags:' "$evidence/build.log"
 grep -F 'tor-kmp native library loaded and JNI call returned 32 bytes' "$evidence/build.log"

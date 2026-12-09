@@ -4,9 +4,9 @@ on:
   push:
     branches: [main]
     paths:
-      - 'nix/tor-native-probe.nix'
-      - 'nix/TorBridge.java'
-      - 'nix/verify-tor-native.sh'
+      - 'nix/packages/tor.nix'
+      - 'tests/integration/tor/**'
+      - 'tests/reproducibility/tor.sh'
       - '.github/workflows/tor-native-probe.yml'
       - '.github/actions/setup-nix/action.yml'
       - 'flake.lock'
@@ -34,7 +34,7 @@ jobs:
         with:
           cache: read-only
       - name: Build native source and exercise JNI offline
-        run: bash nix/verify-tor-native.sh upstream-tor "$RUNNER_TEMP/tor-evidence"
+        run: bash tests/reproducibility/tor.sh upstream-tor "$RUNNER_TEMP/tor-evidence"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
