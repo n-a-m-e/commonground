@@ -1,5 +1,4 @@
 // Test-only Matrix SDK compatibility, not application messaging.
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -11,14 +10,6 @@ group = "org.commonground"
 kotlin {
     jvmToolchain(21)
     jvm()
-    @OptIn(ExperimentalWasmDsl::class)
-    wasmJs {
-        outputModuleName = "matrixprobe"
-        browser {
-            commonWebpackConfig { outputFileName = "matrixprobe.js" }
-        }
-        binaries.executable()
-    }
     sourceSets {
         commonMain.dependencies {
             implementation(libs.trixnity.client)
@@ -28,7 +19,6 @@ kotlin {
         jvmMain.dependencies {
             implementation(libs.tor.ktor)
         }
-        wasmJsMain.dependencies { implementation(libs.trixnity.indexeddb) }
         commonTest.dependencies { implementation(kotlin("test")) }
     }
 }

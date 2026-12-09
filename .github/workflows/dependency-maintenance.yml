@@ -2,11 +2,6 @@ name: CommonGround dependency maintenance
 on:
   workflow_dispatch:
     inputs:
-      target:
-        description: Dependency target
-        type: choice
-        options: [all, webpack]
-        default: all
       gradle_only:
         description: Refresh only Maven dependency recording
         type: boolean
@@ -54,7 +49,7 @@ jobs:
           git add -N gradle/maintenance-untracked-test.txt
           nix run .#update-locks --no-update-lock-file -- --check-source
   record:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[verify-relock]') || contains(github.event.head_commit.message, '[verify-webpack]')))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[verify-relock]')))
     needs: source-selection
     strategy:
       fail-fast: false
@@ -71,11 +66,9 @@ jobs:
           cache: read-only
       - name: Record candidate dependency locks
         env:
-          TARGET: ${{ inputs.target || (contains(github.event.head_commit.message, '[verify-webpack]') && 'webpack' || 'all') }}
-          CG_WORKSPACE_CANDIDATE: '1'
           GRADLE_ONLY: ${{ inputs.gradle_only || 'false' }}
           USE_BWRAP: '0'
-        run: bash tools/dependencies/record-candidate.sh "$TARGET" candidate "$GRADLE_ONLY"
+        run: bash tools/dependencies/record-candidate.sh all candidate "$GRADLE_ONLY"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: recorded-locks-${{ matrix.recorder }}
@@ -100,17 +93,6 @@ jobs:
         with:
           name: recorded-locks-b
           path: candidate-b
-      - name: Rebuild and test approved bundler-free baseline
-        if: inputs.target == 'webpack' || contains(github.event.head_commit.message, '[verify-webpack]')
-        run: |
-          set -euo pipefail
-          mkdir -p browser-comparison
-          nix build .#web --no-update-lock-file --option sandbox true --out-link result-baseline
-          nix build .#web --rebuild --no-link --no-update-lock-file --option sandbox true
-          nix build .#site --no-update-lock-file --out-link result-baseline-site
-          nix run .#browser-smoke --no-update-lock-file -- result-baseline-site
-          nix hash path "$(readlink -f result-baseline)" > browser-comparison/bundler-free-nar.txt
-          du -sbL result-baseline > browser-comparison/bundler-free-bytes.txt
       - name: Compare independent recordings before sandbox validation
         run: |
           set -euo pipefail
@@ -119,30 +101,8 @@ jobs:
           (cd candidate; sha256sum -c candidate-sha256.txt)
           cmp candidate/flake.lock flake.lock
           cp -r candidate/nix/. nix/
-          if [[ -d candidate/nix/compose-catalogue/npm/tooling ]]; then
-            git add -N nix/compose-catalogue/npm/tooling/package-lock.json nix/compose-catalogue/npm/tooling/cache.hash
-          fi
           git diff --name-only HEAD
-      - name: Rebuild and test standard browser candidate
-        if: inputs.target == 'webpack' || contains(github.event.head_commit.message, '[verify-webpack]')
-        run: |
-          set -euo pipefail
-          nix build .#webpack-web --no-update-lock-file --option sandbox true --print-build-logs --out-link result-webpack
-          nix build .#webpack-web --rebuild --no-link --no-update-lock-file --option sandbox true --print-build-logs
-          nix hash path "$(readlink -f result-webpack)" > browser-comparison/webpack-nar.txt
-          du -sbL result-webpack > browser-comparison/webpack-bytes.txt
-          mkdir -p webpack-site/features
-          cp -r result-webpack/. webpack-site/
-          nix build .#catalogue-json --no-update-lock-file --out-link result-catalogue-json
-          cp result-catalogue-json/catalogue.json webpack-site/features/
-          nix run .#browser-smoke --no-update-lock-file -- webpack-site
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always() && (inputs.target == 'webpack' || contains(github.event.head_commit.message, '[verify-webpack]'))
-        with:
-          name: browser-comparison
-          path: browser-comparison/
       - name: Validate candidate locks in native sandbox
-        if: inputs.target != 'webpack' && !contains(github.event.head_commit.message, '[verify-webpack]')
         run: |
           bash tools/build/verify-preview.sh
           nix build .#backend --no-update-lock-file --option sandbox true --print-build-logs

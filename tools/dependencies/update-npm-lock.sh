@@ -2,25 +2,11 @@
 # Explicit network-enabled maintenance; production builds use reviewed native Nix cache.
 set -euo pipefail
 repo="$(pwd)"
-kind="${1:?Specify all, matrix or webpack}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/src"
-case "$kind" in
-  matrix)
-    [[ "${CG_MATRIX_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || exit 2
-    dest="$repo/nix/compose-catalogue/npm"
-    cp -R "${CG_MATRIX_SRC:?Run through nix run .#update-locks}/." "$work/src/"
-    ;;
-  all|webpack)
-    if [[ "$kind" == webpack ]]; then
-        [[ "${CG_WORKSPACE_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || exit 2
-    fi
-    dest="$repo/nix/compose-catalogue/npm"
-    cp -R "${CG_WORKSPACE_SRC:?Run through nix run .#update-locks}/." "$work/src/"
-    ;;
-  *) echo "Unknown target: $kind" >&2; exit 1 ;;
-esac
+dest="$repo/nix/compose-catalogue/npm"
+cp -R "${CG_WORKSPACE_SRC:?Run through nix run .#update-locks}/." "$work/src/"
 chmod -R u+w "$work/src"
 mkdir -p "$dest"
 cd "$work/src"
@@ -31,22 +17,8 @@ export CG_NODE="$(command -v node)" CG_BINARYEN="$(command -v wasm-opt)"
 export npm_config_cache="$work/npm-cache"
 export npm_config_audit=false npm_config_fund=false npm_config_ignore_scripts=true npm_config_update_notifier=false
 unset CG_OFFLINE_NPM
-args=()
-if [[ "$kind" == matrix ]]; then args+=("-Pcg.scope=matrix"); fi
-if [[ "$kind" == webpack ]]; then args+=("-Pcg.webpack=true"); fi
-gradle --no-daemon --no-configuration-cache --stacktrace "${args[@]}" :kotlinWasmStorePackageLock
+gradle --no-daemon --no-configuration-cache --stacktrace :kotlinWasmStorePackageLock
 test -s kotlin-js-store/wasm/package-lock.json
-if [[ "$kind" == matrix || "$kind" == webpack ]]; then
-    export CG_TOOLING_RECORD="$work/tooling-package-lock.json"
-    gradle --no-daemon --no-configuration-cache --stacktrace --rerun-tasks "${args[@]}" :kotlinWasmToolingSetup
-    test -s "$CG_TOOLING_RECORD"
-    mkdir -p "$dest/tooling"
-    NPM_FETCHER_VERSION=1 prefetch-npm-deps "$CG_TOOLING_RECORD" | tee "$work/tooling-prefetch.log"
-    grep -E '^sha256-[A-Za-z0-9+/]{43}=$' "$work/tooling-prefetch.log" | tail -1 > "$dest/tooling/cache.hash"
-    test -s "$dest/tooling/cache.hash"
-    cp "$CG_TOOLING_RECORD" "$dest/tooling/package-lock.json"
-    git -C "$repo" add -N "$dest/tooling/cache.hash" "$dest/tooling/package-lock.json"
-fi
 NPM_FETCHER_VERSION=1 prefetch-npm-deps kotlin-js-store/wasm/package-lock.json | tee "$work/prefetch.log"
 grep -E '^sha256-[A-Za-z0-9+/]{43}=$' "$work/prefetch.log" | tail -1 > "$work/cache.hash"
 test -s "$work/cache.hash"

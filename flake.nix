@@ -42,11 +42,9 @@
     torNative = pkgs.callPackage ./nix/packages/tor.nix {
       src = tor-kmp-src.outPath + "/native";
     };
-    matrixCandidate = pkgs.callPackage ./nix/wasm-build.nix {
+    matrixCandidate = pkgs.callPackage ./nix/matrix-jvm.nix {
       src = matrixSource;
       depsFile = ./nix/compose-catalogue/deps.json;
-      lockDir = ./nix/compose-catalogue/npm;
-      matrix = true;
       inherit torNative;
     };
     # Stable content-based catalogue identity, not a global Git commit.
@@ -70,8 +68,6 @@
       depsFile = ./nix/compose-catalogue/deps.json;
       dependencyCache = recordingPackage.mitmCache;
     };
-    # Temporary comparison of the actual web app, using the same package recipe.
-    webpackWeb = recordingPackage.override { webpack = true; };
     webConformance = recordingPackage.override {
       conformance = true;
       dependencyCache = recordingPackage.mitmCache;
@@ -177,9 +173,6 @@
       web = recordingPackage;
       web-conformance = webConformance;
       matrix-candidate = matrixCandidate;
-      matrix-jvm-candidate = matrixCandidate.override { jvmOnly = true; webpack = false; dependencyCache = matrixCandidate.mitmCache; };
-      webpack-web = webpackWeb;
-      webpack-deps-update = webpackWeb.mitmCache.updateScript;
       matrix-deps-update = matrixCandidate.mitmCache.updateScript;
       browser-smoke = browserSmoke;
       review-dates = reviewDates;

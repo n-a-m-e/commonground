@@ -2,7 +2,7 @@
 # One native workspace dependency recorder. Candidates use disposable CI checkouts.
 set -euo pipefail
 usage() {
-  echo "Usage: nix run .#update-locks -- [all|matrix|webpack] [--gradle-only]"
+  echo "Usage: nix run .#update-locks -- [all|matrix] [--gradle-only]"
   echo "       nix run .#update-locks -- --check-source"
 }
 target=all
@@ -10,7 +10,7 @@ gradle_only=false
 check_only=false
 for arg in "$@"; do
     case "$arg" in
-        all|matrix|webpack) target="$arg" ;;
+        all|matrix) target="$arg" ;;
         --gradle-only) gradle_only=true ;;
         --check-source) check_only=true ;;
         -h|--help) usage; exit 0 ;;
@@ -28,9 +28,7 @@ if [[ "$target" == matrix ]]; then
     source="${CG_MATRIX_SRC:?Missing Matrix source}"
     paths=(tests/integration/matrix gradle build.gradle.kts settings.gradle.kts gradle.properties)
     attr=matrix-deps-update
-elif [[ "$target" == webpack ]]; then
-    [[ "${CG_WORKSPACE_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || exit 2
-    attr=webpack-deps-update
+    gradle_only=true
 fi
 untracked="$(git ls-files --others --exclude-standard -- "${paths[@]}")"
 if [[ -n "$untracked" ]]; then
@@ -49,7 +47,7 @@ if [[ "$check_only" == true ]]; then exit 0; fi
 nix flake check --no-build --no-update-lock-file
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
-if [[ "$gradle_only" == false ]]; then bash "$CG_NPM_UPDATER" "$target"; fi
+if [[ "$gradle_only" == false ]]; then bash "$CG_NPM_UPDATER"; fi
 nix build ".#$attr" --no-update-lock-file --out-link "$work/updater"
 "$work/updater"
 python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); assert any(not k.startswith("!") for k in d); assert not any(x in json.dumps(d) for x in ("registry.yarnpkg.com","registry.npmjs.org","nodejs.org/dist")), "Unexpected tool/registry download in Maven lock"' nix/compose-catalogue/deps.json

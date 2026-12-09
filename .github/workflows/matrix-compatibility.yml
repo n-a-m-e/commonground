@@ -75,14 +75,13 @@ jobs:
           (cd candidate-a; sha256sum -c candidate-sha256.txt)
           cp candidate-a/candidate-sha256.txt evidence/
           cp -r candidate-a/nix/compose-catalogue/. nix/compose-catalogue/
-          git add -N nix/compose-catalogue/npm/tooling/package-lock.json nix/compose-catalogue/npm/tooling/cache.hash
           cmp candidate-a/flake.lock flake.lock
           printf '%s\n' 'Candidate only; release_authorized=false' > evidence/status.txt
-      - name: Build and verify JVM transport independently of browser tooling
+      - name: Build and verify native Matrix and Tor
         id: jvm
         run: |
           set -euo pipefail
-          nix build .#matrix-jvm-candidate --no-update-lock-file --option sandbox true --print-build-logs --out-link result-jvm 2>&1 | tee evidence/jvm.log
+          nix build .#matrix-candidate --no-update-lock-file --option sandbox true --print-build-logs --out-link result-jvm 2>&1 | tee evidence/jvm.log
           cp result-jvm/matrix-tests.txt evidence/
           nix hash path "$(readlink -f result-jvm)" > evidence/jvm-nar-hash.txt
       - name: Verify positive Tor routing outside the compilation sandbox
@@ -90,15 +89,6 @@ jobs:
         run: |
           set -euo pipefail
           timeout 360 result-jvm/tor-route-probe/run 2>&1 | tee evidence/live-tor.log
-      - name: Build and exercise standard browser distribution
-        if: always() && !cancelled() && steps.jvm.outcome == 'success'
-        run: |
-          set -euo pipefail
-          nix build .#matrix-candidate --no-update-lock-file --option sandbox true --print-build-logs --out-link result-matrix 2>&1 | tee evidence/nix.log
-          test -s result-matrix/matrix-probe/matrixprobe.js
-          find -L result-matrix/matrix-probe -type f -printf '%P\n' | LC_ALL=C sort > evidence/browser-files.txt
-          nix hash path "$(readlink -f result-matrix)" > evidence/nar-hash.txt
-          nix run .#browser-smoke --no-update-lock-file -- result-matrix --matrix-probe 2>&1 | tee evidence/browser.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
