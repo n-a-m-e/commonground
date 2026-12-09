@@ -1,5 +1,8 @@
 package commonground.matrix
 
+import de.connect2x.trixnity.core.model.events.m.room.RoomMessageEventContent
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.serializer
 import de.connect2x.trixnity.client.MatrixClient
 import de.connect2x.trixnity.clientserverapi.client.MatrixClientServerApiClientImpl
 import io.ktor.client.engine.mock.MockEngine
@@ -10,6 +13,12 @@ import kotlinx.coroutines.withTimeout
 /** No real network, user credentials, homeserver or cryptographic claims. */
 object MatrixProbe {
     suspend fun versions() {
+        // Keep the actual custom serializer reachable in optimized Wasm.
+        // Check the compiler-generated lookup as well as real content decoding;
+        // do not replace or narrow Trixnity's default event mappings.
+        val roomMessage = """{"msgtype":"m.text","body":"fictional"}"""
+        check(Json.decodeFromString(RoomMessageEventContent.Serializer, roomMessage).body == "fictional")
+        check(Json.decodeFromString(serializer<RoomMessageEventContent>(), roomMessage).body == "fictional")
         // Also resolve the high-level SDK type, not only the low-level API module.
         check(MatrixClient::class.simpleName == "MatrixClient")
         var requests = 0

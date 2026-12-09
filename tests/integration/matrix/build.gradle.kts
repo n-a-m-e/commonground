@@ -4,6 +4,7 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinBrowserBundler
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
+    alias(libs.plugins.kotlinxSerialization)
 }
 
 group = "org.commonground"

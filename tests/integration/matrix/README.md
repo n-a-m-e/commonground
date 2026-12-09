@@ -31,3 +31,7 @@ Before adoption: review candidate dependencies and licenses; independently rebui
 actual candidate output; test two real fictional clients against a disposable
 Synapse with encrypted rooms and persistent repositories; verify every target's
 Tor-only transport. Never enable ordinary browser fetch as a Tor fallback.
+
+## Browser initializer diagnosis
+
+Run 48206938063 reached real Wasm execution and failed with `SerializationException: Serializer for class 'RoomMessageEventContent' is not found` during the versions phase despite Ktor alignment. Upstream v5.10.1 default mapping uses `messageOf<RoomMessageEventContent>` and already uses explicit serializers for several RTC types to avoid optimized-Wasm failures. Candidate repair enables the pinned Kotlin serialization compiler plugin in the consuming fixture and exercises both the explicit room message serializer and compiler-generated lookup before constructing the unchanged full default Matrix API client. This is a diagnostic/linkage repair hypothesis; it must pass the original browser checks and is not a verified upstream fix. No event mappings removed.
