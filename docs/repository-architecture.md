@@ -9,7 +9,7 @@ CommonGround uses trunk-based development: main is the sole active development b
 - catalogue/ and catalogue-tools/: canonical living public requirements and minimal validation/export. docs/: technical explanations and historical evidence.
 - .github/: orchestration of pinned build and test targets, not a second build system.
 
-Client and backend declare all normal modules in the root Gradle workspace and use the same reviewed Maven lock and native dependency cache; separate distribution tasks retain distinct runtime closures. The backend guard prohibits Compose/Skia/SQLite packages. The verified unified lock replaced the separate locks and scopes at a067930. Only the isolated Matrix candidate scope remains.
+Client and backend declare all normal modules in the root Gradle workspace and use the same reviewed Maven lock and native dependency cache; separate distribution tasks retain distinct runtime closures. The backend guard prohibits Compose/Skia/SQLite packages. The verified unified lock replaced the separate locks and scopes at a067930. The Matrix test module is now declared unconditionally; its dependency entries await verification and adoption through the existing full-workspace recorder. No extra permanent Maven lock or Gradle scope.
 
 The client-local SQLDelight module is `shared/data/` (temporary Gradle identity `:sqlProbe` preserves the npm lock). Its Note schema is fictional and not yet linked to the distributed UI. Matrix persistence belongs to Trixnity; native Tor networking belongs to tor-kmp. Custom SOCKS transport was retired by owner direction at 695e47b; the prior native live route passed, and post-removal verification and target-specific privacy gates remain mandatory. Do not introduce direct network fallback.
 

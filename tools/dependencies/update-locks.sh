@@ -2,7 +2,7 @@
 # One native workspace dependency recorder. Candidates use disposable CI checkouts.
 set -euo pipefail
 usage() {
-  echo "Usage: nix run .#update-locks -- [all|matrix] [--gradle-only]"
+  echo "Usage: nix run .#update-locks -- [all] [--gradle-only]"
   echo "       nix run .#update-locks -- --check-source"
 }
 target=all
@@ -10,7 +10,7 @@ gradle_only=false
 check_only=false
 for arg in "$@"; do
     case "$arg" in
-        all|matrix) target="$arg" ;;
+        all) target="$arg" ;;
         --gradle-only) gradle_only=true ;;
         --check-source) check_only=true ;;
         -h|--help) usage; exit 0 ;;
@@ -20,16 +20,9 @@ done
 : "${CG_WORKSPACE_SRC:?Run through nix run .#update-locks}"
 : "${CG_NPM_UPDATER:?Run through nix run .#update-locks}"
 cd "$(git rev-parse --show-toplevel)"
-paths=(server core shared webApp gradle build.gradle.kts settings.gradle.kts gradle.properties)
+paths=(server core shared webApp gradle tests/integration/matrix build.gradle.kts settings.gradle.kts gradle.properties)
 source="$CG_WORKSPACE_SRC"
 attr=gradle-deps-update
-if [[ "$target" == matrix ]]; then
-    [[ "${CG_MATRIX_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || exit 2
-    source="${CG_MATRIX_SRC:?Missing Matrix source}"
-    paths=(tests/integration/matrix gradle build.gradle.kts settings.gradle.kts gradle.properties)
-    attr=matrix-deps-update
-    gradle_only=true
-fi
 untracked="$(git ls-files --others --exclude-standard -- "${paths[@]}")"
 if [[ -n "$untracked" ]]; then
     printf 'Untracked build inputs; add them to Git before recording:\n%s\n' "$untracked" >&2

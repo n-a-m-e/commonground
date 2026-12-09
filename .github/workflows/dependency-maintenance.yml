@@ -106,6 +106,20 @@ jobs:
         run: |
           bash tools/build/verify-preview.sh
           nix build .#backend --no-update-lock-file --option sandbox true --print-build-logs
+      - name: Verify native Matrix with the same candidate lock
+        run: |
+          set -euo pipefail
+          mkdir -p matrix-evidence
+          nix build .#matrix-candidate --no-update-lock-file --option sandbox true --print-build-logs --out-link result-matrix 2>&1 | tee matrix-evidence/jvm.log
+          cp result-matrix/matrix-tests.txt matrix-evidence/
+          nix hash path "$(readlink -f result-matrix)" > matrix-evidence/nar-hash.txt
+          timeout 360 result-matrix/tor-route-probe/run 2>&1 | tee matrix-evidence/live-tor.log
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: matrix-candidate-evidence
+          path: matrix-evidence/
+          if-no-files-found: warn
       - name: Publish reviewed-by-CI candidate files for human review
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

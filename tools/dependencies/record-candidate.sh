@@ -10,7 +10,6 @@ git diff --exit-code HEAD
 case "$gradle_only" in true|false) ;; *) exit 2;; esac
 web=(nix/compose-catalogue/deps.json nix/compose-catalogue/npm/package-lock.json nix/compose-catalogue/npm/cache.hash)
 case "$target" in
-  matrix) locks=(nix/compose-catalogue/deps.json); gradle_only=true;;
   all) locks=("${web[@]}");;
   *) exit 2;;
 esac

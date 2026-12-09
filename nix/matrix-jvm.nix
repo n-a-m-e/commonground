@@ -1,5 +1,5 @@
 # Native Matrix compatibility only; no browser toolchain or npm dependency.
-{ callPackage, gradle, jdk, python3, runtimeShell, src, depsFile, torNative }:
+{ callPackage, gradle, jdk, python3, runtimeShell, src, depsFile, torNative, dependencyCache }
 (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   pname = "commonground-matrix-candidate";
   inherit src;
@@ -8,7 +8,7 @@
   gradleBuildTask = ":matrixProbe:jvmTest :matrixProbe:stageTorRouteProbe";
   gradleUpdateTask = finalAttrs.gradleBuildTask;
   gradleFlags = [
-    "-Pcg.scope=matrix" "--no-configuration-cache" "--no-build-cache"
+    "--no-configuration-cache" "--no-build-cache"
     "--no-parallel" "--max-workers=2"
     "-Porg.gradle.java.installations.auto-download=false"
     "-Porg.gradle.java.installations.auto-detect=false"
@@ -36,4 +36,5 @@ EOF
     printf '%s\n' 'Matrix API, upstream Tor fail-closed and source-built JNI JVM candidate tests passed' > "$out/matrix-tests.txt"
     runHook postInstall
   '';
+  mitmCache = dependencyCache;
 })

@@ -1,20 +1,19 @@
-name: Matrix and Tor compatibility candidate
+name: Matrix and Tor compatibility
 on:
   workflow_dispatch:
   push:
     branches: [main]
     paths:
       - 'tests/integration/matrix/**'
-      - 'tests/e2e/browser.py'
-      - '.github/workflows/matrix-compatibility.yml'
-      - '.github/actions/setup-nix/**'
+      - 'nix/matrix-jvm.nix'
+      - 'nix/packages/tor.nix'
+      - 'nix/compose-catalogue/deps.json'
       - 'gradle/libs.versions.toml'
       - 'settings.gradle.kts'
       - 'flake.nix'
       - 'flake.lock'
-      - 'nix/wasm-build.nix'
-      - 'tools/dependencies/**'
-      - 'tools/build/**'
+      - '.github/workflows/matrix-compatibility.yml'
+      - '.github/actions/setup-nix/**'
 concurrency:
   group: matrix-candidate-${{ github.sha }}
   cancel-in-progress: true
@@ -22,14 +21,10 @@ permissions:
   contents: read
   actions: read
 jobs:
-  record:
+  verify:
     if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[verify-matrix]') || contains(github.event.head_commit.message, '[verify-live-tor]')
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    strategy:
-      fail-fast: false
-      matrix:
-        recorder: [a, b]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -37,58 +32,15 @@ jobs:
       - uses: ./.github/actions/setup-nix
         with:
           cache: read-only
-      - name: Record isolated Matrix dependencies (candidate only)
-        env:
-          CG_MATRIX_CANDIDATE: '1'
-          USE_BWRAP: '0'
-        run: bash tools/dependencies/record-candidate.sh matrix candidate
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: matrix-candidate-${{ matrix.recorder }}
-          path: candidate/
-          if-no-files-found: error
-  validate:
-    needs: record
-    runs-on: ubuntu-24.04
-    timeout-minutes: 90
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-        with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-nix
-        with:
-          cache: read-only
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: matrix-candidate-a
-          path: candidate-a
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          name: matrix-candidate-b
-          path: candidate-b
-      - name: Compare candidate locks
+      - name: Verify native Matrix against committed workspace lock
         run: |
           set -euo pipefail
           mkdir -p evidence
-          test "$(cat candidate-a/commit.txt)" = "$(git rev-parse HEAD)"
-          diff -r candidate-a candidate-b
-          (cd candidate-a; sha256sum -c candidate-sha256.txt)
-          cp candidate-a/candidate-sha256.txt evidence/
-          cp -r candidate-a/nix/compose-catalogue/. nix/compose-catalogue/
-          cmp candidate-a/flake.lock flake.lock
-          printf '%s\n' 'Candidate only; release_authorized=false' > evidence/status.txt
-      - name: Build and verify native Matrix and Tor
-        id: jvm
-        run: |
-          set -euo pipefail
           nix build .#matrix-candidate --no-update-lock-file --option sandbox true --print-build-logs --out-link result-jvm 2>&1 | tee evidence/jvm.log
           cp result-jvm/matrix-tests.txt evidence/
           nix hash path "$(readlink -f result-jvm)" > evidence/jvm-nar-hash.txt
-      - name: Verify positive Tor routing outside the compilation sandbox
-        if: steps.jvm.outcome == 'success'
-        run: |
-          set -euo pipefail
           timeout 360 result-jvm/tor-route-probe/run 2>&1 | tee evidence/live-tor.log
+          git diff --exit-code HEAD
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

@@ -26,12 +26,6 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "commonground"
-val matrixCandidate = providers.gradleProperty("cg.scope").orNull
-require(matrixCandidate == null || matrixCandidate == "matrix") { "Unknown candidate scope: $matrixCandidate" }
-if (matrixCandidate == "matrix") {
-    include(":matrixProbe")
-    project(":matrixProbe").projectDir = file("tests/integration/matrix")
-} else {
-    include(":core", ":shared", ":webApp", ":sqlProbe", ":server")
-    project(":sqlProbe").projectDir = file("shared/data")
-}
+include(":core", ":shared", ":webApp", ":sqlProbe", ":server", ":matrixProbe")
+project(":sqlProbe").projectDir = file("shared/data")
+project(":matrixProbe").projectDir = file("tests/integration/matrix")

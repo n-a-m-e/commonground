@@ -31,19 +31,13 @@
       root = ./.;
       fileset = catalogueFiles;
     };
-    matrixSource = pkgs.lib.fileset.toSource {
-      root = ./.;
-      fileset = pkgs.lib.fileset.unions [
-        ./tests/integration/matrix ./gradle ./build.gradle.kts
-        ./settings.gradle.kts ./gradle.properties
-      ];
-    };
     # Explicit candidate only. Its lock recording uses a disposable checkout.
     torNative = pkgs.callPackage ./nix/packages/tor.nix {
       src = tor-kmp-src.outPath + "/native";
     };
     matrixCandidate = pkgs.callPackage ./nix/matrix-jvm.nix {
-      src = matrixSource;
+      src = workspaceSource;
+      dependencyCache = recordingPackage.mitmCache;
       depsFile = ./nix/compose-catalogue/deps.json;
       inherit torNative;
     };
@@ -54,15 +48,20 @@
       depsFile = ./nix/compose-catalogue/deps.json;
       lockDir = ./nix/compose-catalogue/npm;
     };
-    # Disposable full-workspace lock candidate, using the same native recorder.
-    # No new approved lock or source format; both distribution closures remain separate.
+    # All normal modules and native Matrix tests use the same tracked workspace.
     workspaceSource = pkgs.lib.fileset.toSource {
       root = ./.;
       fileset = pkgs.lib.fileset.unions [
-        ./server ./core ./shared ./webApp ./gradle
+        ./server ./core ./shared ./webApp ./gradle ./tests/integration/matrix
         ./build.gradle.kts ./settings.gradle.kts ./gradle.properties
       ];
     };
+    # Only the network-enabled lock updater runs all distribution/test tasks
+    # together. Ordinary web compilation does not depend on native Tor.
+    fullRecorder = recordingPackage.overrideAttrs (old: {
+      gradleUpdateTask = old.gradleUpdateTask + " " + matrixCandidate.gradleBuildTask;
+      preBuild = old.preBuild + matrixCandidate.preBuild;
+    });
     backend = pkgs.callPackage ./nix/server/backend-package.nix {
       src = workspaceSource;
       depsFile = ./nix/compose-catalogue/deps.json;
@@ -148,7 +147,6 @@
       runtimeInputs = [ pkgs.nix pkgs.git pkgs.coreutils pkgs.diffutils pkgs.gnugrep
         gradle jdk nodejs binaryen pkgs.python312 pkgs.prefetch-npm-deps ];
       text = ''
-        export CG_MATRIX_SRC="${matrixSource}"
         export CG_WORKSPACE_SRC="${workspaceSource}"
         export CG_WASM_TOOLS="${./tools/build/wasm-tools.gradle.kts}"
         export CG_NPM_UPDATER="${./tools/dependencies/update-npm-lock.sh}"
@@ -173,12 +171,11 @@
       web = recordingPackage;
       web-conformance = webConformance;
       matrix-candidate = matrixCandidate;
-      matrix-deps-update = matrixCandidate.mitmCache.updateScript;
       browser-smoke = browserSmoke;
       review-dates = reviewDates;
       update-locks = updateLocks;
       inherit (pkgs) prefetch-npm-deps;
-      gradle-deps-update = recordingPackage.mitmCache.updateScript;
+      gradle-deps-update = fullRecorder.mitmCache.updateScript;
     };
     nixosModules.server = import ./nix/server/default.nix;
     nixosModules.backend = { ... }: {
