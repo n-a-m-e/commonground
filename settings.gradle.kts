@@ -32,12 +32,12 @@ if (scope == "matrix") {
     include(":matrixProbe")
     project(":matrixProbe").projectDir = file("tests/integration/matrix")
 } else {
-include(":core")
-if (scope != "backend") {
-    include(":shared", ":webApp", ":sqlProbe")
-    // Preserve Kotlin/Wasm npm workspace identity until a reviewed lock refresh.
-    project(":sqlProbe").projectDir = file("shared/data")
-}
-if (scope != "web") include(":server")
-if (scope == "backend") rootProject.buildFileName = "backend.gradle.kts"
+    include(":core")
+    if (scope != "backend") {
+        include(":shared", ":webApp", ":sqlProbe")
+        // Preserve Kotlin/Wasm npm workspace identity until a reviewed lock refresh.
+        project(":sqlProbe").projectDir = file("shared/data")
+    }
+    if (scope != "web") include(":server")
+    if (scope == "backend") rootProject.buildFileName = "backend.gradle.kts"
 }

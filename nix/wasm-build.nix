@@ -124,8 +124,8 @@ PY
       test -s ${matrixDist}/matrixprobe.mjs
       mkdir -p "$out/matrix-probe"
       cp -r ${matrixDist}/. "$out/matrix-probe/"
-      printf '%s\\n' 'Matrix API and Tor proxy JVM candidate tests passed' > "$out/matrix-tests.txt"
-    '' }
+      printf '%s\n' 'Matrix API and Tor proxy JVM candidate tests passed' > "$out/matrix-tests.txt"
+    ''}
     runHook postInstall
   '';
 } // lib.optionalAttrs (dependencyCache != null) { mitmCache = dependencyCache; })

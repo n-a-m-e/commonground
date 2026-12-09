@@ -1,0 +1,96 @@
+name: Matrix and Tor compatibility candidate
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'tests/integration/matrix/**'
+      - 'tests/e2e/browser.py'
+      - '.github/workflows/matrix-compatibility.yml'
+      - '.github/actions/setup-nix/**'
+      - 'gradle/libs.versions.toml'
+      - 'settings.gradle.kts'
+      - 'flake.nix'
+      - 'flake.lock'
+      - 'nix/wasm-build.nix'
+      - 'tools/dependencies/**'
+      - 'tools/build/**'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  record:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        recorder: [a, b]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+        with:
+          cache: read-only
+      - name: Record isolated Matrix dependencies (candidate only)
+        env:
+          CG_MATRIX_CANDIDATE: '1'
+          USE_BWRAP: '0'
+        run: |
+          set -euo pipefail
+          nix run .#update-locks --no-update-lock-file -- matrix
+          mkdir candidate
+          cp nix/compose-catalogue/deps.json candidate/
+          cp nix/compose-catalogue/npm/{package-lock.json,cache.hash} candidate/
+          git rev-parse HEAD > candidate/commit.txt
+          git diff --name-only HEAD | while IFS= read -r file; do
+            case "$file" in
+              nix/compose-catalogue/deps.json|nix/compose-catalogue/npm/package-lock.json|nix/compose-catalogue/npm/cache.hash) ;;
+              *) echo "Unexpected change: $file"; exit 1 ;;
+            esac
+          done
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: matrix-candidate-${{ matrix.recorder }}
+          path: candidate/
+          if-no-files-found: error
+  validate:
+    needs: record
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+        with:
+          cache: read-only
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: matrix-candidate-a
+          path: candidate-a
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: matrix-candidate-b
+          path: candidate-b
+      - name: Compare candidate locks and execute JVM and browser tests
+        run: |
+          set -euo pipefail
+          mkdir -p evidence
+          test "$(cat candidate-a/commit.txt)" = "$(git rev-parse HEAD)"
+          diff -r candidate-a candidate-b
+          (cd candidate-a; sha256sum deps.json package-lock.json cache.hash) > evidence/candidate-sha256.txt
+          cp candidate-a/deps.json nix/compose-catalogue/
+          cp candidate-a/{package-lock.json,cache.hash} nix/compose-catalogue/npm/
+          nix build .#matrix-candidate --no-update-lock-file --option sandbox true --print-build-logs --out-link result-matrix 2>&1 | tee evidence/nix.log
+          cp result-matrix/matrix-tests.txt evidence/
+          nix run .#browser-smoke --no-update-lock-file -- result-matrix --matrix-probe 2>&1 | tee evidence/browser.log
+          nix hash path "$(readlink -f result-matrix)" > evidence/nar-hash.txt
+          printf '%s\n' 'Candidate only; release_authorized=false' > evidence/status.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: matrix-candidate-evidence
+          path: evidence/
+          if-no-files-found: warn
