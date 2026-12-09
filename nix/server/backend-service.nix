@@ -11,6 +11,8 @@
     wantedBy = [ "multi-user.target" ];
     after = [ "postgresql.service" "postgresql-setup.service" "matrix-synapse.service" ];
     requires = [ "postgresql-setup.service" ];
+    # Follow deliberate database/setup restarts, without bypassing the ACL gate.
+    partOf = [ "postgresql.service" "postgresql-setup.service" ];
     wants = [ "postgresql.service" "matrix-synapse.service" ];
     environment = {
       CG_BIND_HOST = "127.0.0.1";
@@ -21,6 +23,7 @@
       User = "commonground";
       Group = "commonground";
       Restart = "on-failure";
+      SuccessExitStatus = [ 143 ]; # JVM shutdown after SIGTERM
       NoNewPrivileges = true;
       PrivateTmp = true;
       PrivateDevices = true;

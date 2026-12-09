@@ -141,7 +141,10 @@ case "$mode" in
         nix run .#browser-smoke --no-update-lock-file -- "$browser_output" "${browser_args[@]}" 2>&1 | tee "$evidence/browser-$builder.log"
       done
       if [[ "$target" == web ]]; then
-        cmp "$evidence/builder-a/site-nar-hash.txt" "$evidence/builder-b/site-nar-hash.txt"
+        if ! cmp "$evidence/builder-a/site-nar-hash.txt" "$evidence/builder-b/site-nar-hash.txt"; then
+          nix shell github:NixOS/nixpkgs/300bae71132bafa9129482de1f63f66e7dd22543#diffoscope --command diffoscope --text "$evidence/site-diff.txt" --max-report-size 10000000 "$evidence/builder-a/site" "$evidence/builder-b/site" || true
+          exit 1
+        fi
       fi
     fi
     python3 - "$target" "$evidence" <<'PY'

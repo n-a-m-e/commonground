@@ -8,6 +8,12 @@ let
     inherit pname version dependencies;
     src = sphinxNeedsSource + "/packages/" + pname;
     pyproject = true;
+    # Upstream layout.py generates random UUID4 wrapper IDs. The catalogue
+    # renders one canonical record per source document; use its stable need ID.
+    postPatch = pkgs.lib.optionalString (pname == "sphinx-needs") ''
+      substituteInPlace src/sphinx_needs/layout.py \
+        --replace-fail 'container_id = "SNCB-" + str(uuid.uuid4())[:8]' 'container_id = "SNCB-" + str(data["id"])'
+    '';
     build-system = [ ps.flit-core ];
     # The full upstream suite is outside these subdirectories. The actual
     # documentation build below is the downstream integration test.
@@ -68,6 +74,12 @@ in {
   cd ${source}
   python -m sphinx -b html -W --keep-going -d "$TMPDIR/doctrees" catalogue "$out"
   python catalogue-tools/check_structure.py catalogue "$out/needs.json"
+  # The native report contains wall-clock throughput, not documentation content.
+  # Preserve its original diagnostics in the build log; require zero violations
+  # before excluding this non-distributable runtime measurement from the site.
+  cat "$out/schema_violations.json"
+  python -c 'import json,sys; d=json.load(open(sys.argv[1])); assert d["validated_needs_count"] > 0 and not d["validation_warnings"], d' "$out/schema_violations.json"
+  rm "$out/schema_violations.json"
   test -f "$out/index.html"
   test -f "$out/overview.html"
   printf 'Source commit: %s\n' "$GITHUB_SHA" > "$out/build-info.txt"

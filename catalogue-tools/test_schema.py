@@ -67,7 +67,8 @@ with tempfile.TemporaryDirectory() as temp:
             second = src.parent / "repeat"
             subprocess.run([sys.executable, "-m", "sphinx", "-b", "html", "-W", "-E", str(src), str(second)], check=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
             assert first.read_bytes() == (second / "needs.json").read_bytes(), "Native needs.json is not byte-reproducible"
-            print("PASS: reproducible JSON")
+            assert (first.parent / "index.html").read_bytes() == (second / "index.html").read_bytes(), "Native HTML is not byte-reproducible"
+            print("PASS: reproducible JSON and HTML")
         else:
             assert result.returncode != 0, f"{name}: invalid record was accepted"
             diagnostic = "\n".join(line for line in result.stdout.splitlines() if any(word in line for word in ("WARNING", "ERROR", "Field:", "Need path:", "Schema path:", "Schema message:", "User message:")))

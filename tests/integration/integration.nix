@@ -30,6 +30,10 @@
     server.wait_for_unit("matrix-synapse.service")
     server.wait_until_succeeds("curl --fail http://127.0.0.1:8008/_matrix/client/versions")
     observer.wait_for_unit("network.target")
+    ${lib.optionalString (backend != null) ''
+    server.wait_for_unit("commonground-backend.service")
+    server.wait_until_succeeds("curl --fail http://127.0.0.1:8080/ready | grep -Fx ready")
+    ''}
 
     with subtest("separate peer-authenticated databases"):
         server.succeed("runuser -u commonground -- psql -v ON_ERROR_STOP=1 -d commonground -c 'SELECT 1'")
