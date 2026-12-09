@@ -25,6 +25,10 @@ for name in ("canonical-importmap.py", "prepare-sql-worker.py", "sql-worker-LICE
     require(f"tools/build/{name}" in tracked, f"Missing migrated build utility: {name}")
     require(f"nix/{name}" not in tracked, f"Obsolete build utility location: {name}")
 require("shared/data/build.gradle.kts" in tracked, "Missing shared client data module")
+# :sqlProbe is the existing shared/data library identity, retained to preserve the
+# reviewed npm workspace. Do not allow it to point at a cross-module test project.
+require('project(":sqlProbe").projectDir = file("shared/data")' in (root / "settings.gradle.kts").read_text(),
+        "Client SQLDelight project must resolve to shared/data")
 for p in tracked:
     require(not p.startswith(("experiments/", "nix/server/tests/", "sqlProbe/")), f"Obsolete location: {p}")
     require(p not in {"nix/TorBridge.java", "nix/verify-tor-native.sh", "nix/tor-native-probe.nix",
@@ -35,7 +39,7 @@ for p in tracked:
         # A narrow guard for explicit dependencies on known test-only projects.
         # Runtime artifact inspection remains a separate requirement.
         import re
-        require(not re.search(r'(?:api|implementation|runtimeOnly)\s*\(\s*project\(\s*["\']:(?:sqlProbe|tests(?::[^"\']*)?|matrixProbe)["\']', s),
+        require(not re.search(r'(?:api|implementation|runtimeOnly)\s*\(\s*project\(\s*["\']:(?:tests(?::[^"\']*)?|matrixProbe)["\']', s),
                 f"Product dependency on test project: {p}")
 if errors:
     print("\n".join(errors), file=sys.stderr)

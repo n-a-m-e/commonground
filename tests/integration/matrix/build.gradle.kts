@@ -16,8 +16,9 @@ kotlin {
             implementation(libs.ktor.client.mock)
             implementation(libs.kotlinx.coroutines.core)
         }
-        jvmMain.dependencies {
-            implementation(libs.tor.ktor)
+        jvmMain {
+            kotlin.srcDir("../../../shared/communication/src/jvmMain/kotlin")
+            dependencies { implementation(libs.tor.ktor) }
         }
         commonTest.dependencies { implementation(kotlin("test")) }
     }

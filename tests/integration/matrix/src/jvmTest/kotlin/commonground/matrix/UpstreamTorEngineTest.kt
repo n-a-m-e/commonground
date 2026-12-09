@@ -1,10 +1,8 @@
 package commonground.matrix
 
-import de.connect2x.trixnity.clientserverapi.client.MatrixClientServerApiClientImpl
 import io.github.androidpoet.tor.Isolation
 import io.github.androidpoet.tor.Tor
 import io.github.androidpoet.tor.TorConfig
-import io.github.androidpoet.tor.ktor.TorEngine
 import io.ktor.http.Url
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -39,28 +37,16 @@ class UpstreamTorEngineTest {
                 target.soTimeout = 1500
                 val torClient = Tor(TorConfig(dataDirectory = directory.toString()))
                 torClient.close()
-                val engine = TorEngine.create {
-                    tor = torClient
-                    isolation = Isolation("fictional-matrix-account")
-                }
                 try {
-                    // Check both numeric and hostname destinations. A local listener
-                    // detects direct HTTP fallback, including hostname resolution to loopback.
+                    // Exercise the same native entry point intended for application use.
                     for (host in listOf("127.0.0.1", "localhost")) {
-                        val client = MatrixClientServerApiClientImpl(
-                            baseUrl = Url("http://$host:${target.localPort}"),
-                            httpClientEngine = engine,
-                            httpClientConfig = { followRedirects = false },
-                        )
-                        try {
+                        withNativeMatrix(torClient, Isolation("fictional-matrix-account"),
+                            Url("http://$host:${target.localPort}")) { client, _ ->
                             assertTrue(withTimeout(10_000) { client.server.getVersions() }.isFailure)
                             assertFailsWith<SocketTimeoutException> { target.accept().close() }
-                        } finally {
-                            client.close()
                         }
                     }
                 } finally {
-                    engine.close()
                     torClient.close()
                 }
             }
