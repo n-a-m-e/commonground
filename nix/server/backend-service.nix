@@ -9,7 +9,8 @@
   config.systemd.services.commonground-backend = {
     description = "CommonGround Ktor backend";
     wantedBy = [ "multi-user.target" ];
-    after = [ "postgresql.service" "matrix-synapse.service" ];
+    after = [ "postgresql.service" "postgresql-setup.service" "matrix-synapse.service" ];
+    requires = [ "postgresql-setup.service" ];
     wants = [ "postgresql.service" "matrix-synapse.service" ];
     environment = {
       CG_BIND_HOST = "127.0.0.1";

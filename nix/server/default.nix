@@ -20,14 +20,15 @@
       authentication = lib.mkForce ''
         local all all peer
       '';
-      # Fresh installations only; future schema changes use reviewed migrations.
+      # Use NixOS's idempotent ordinary database provisioning. Synapse needs
+      # a C-locale database created from template0, which ensureDatabases cannot express.
+      ensureDatabases = [ "commonground" ];
+      ensureUsers = [{ name = "commonground"; ensureDBOwnership = true; }];
+      # Synapse-specific first-install SQL; future schema changes use reviewed migrations.
       initialScript = pkgs.writeText "commonground-db-init.sql" ''
-        CREATE ROLE commonground LOGIN;
-        CREATE DATABASE commonground OWNER commonground;
         CREATE ROLE "matrix-synapse" LOGIN;
         CREATE DATABASE "matrix-synapse" OWNER "matrix-synapse"
           TEMPLATE template0 LC_COLLATE "C" LC_CTYPE "C";
-        REVOKE CONNECT ON DATABASE commonground FROM PUBLIC;
         REVOKE CONNECT ON DATABASE "matrix-synapse" FROM PUBLIC;
       '';
     };
@@ -63,9 +64,15 @@
         presence.enabled = false;
       };
     };
+    # Run ACL reconciliation after the native ensureDatabases/ensureUsers setup.
+    # Do not start application services until the database privacy boundary is ready.
+    systemd.services.postgresql-setup.script = lib.mkAfter ''
+      psql -d postgres -v ON_ERROR_STOP=1 -c 'REVOKE CONNECT ON DATABASE commonground FROM PUBLIC'
+      psql -d postgres -v ON_ERROR_STOP=1 -c 'REVOKE CONNECT ON DATABASE "matrix-synapse" FROM PUBLIC'
+    '';
     systemd.services.matrix-synapse = {
-      requires = [ "postgresql.service" ];
-      after = [ "postgresql.service" ];
+      requires = [ "postgresql.service" "postgresql-setup.service" ];
+      after = [ "postgresql.service" "postgresql-setup.service" ];
     };
   };
 }

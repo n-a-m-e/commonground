@@ -24,6 +24,7 @@
   testScript = ''
     start_all()
     server.wait_for_unit("postgresql.service")
+    server.wait_for_unit("postgresql-setup.service")
     server.wait_for_unit("matrix-synapse.service")
     server.wait_until_succeeds("curl --fail http://127.0.0.1:8008/_matrix/client/versions")
     observer.wait_for_unit("network.target")
@@ -49,5 +50,9 @@
         server.succeed("systemctl restart matrix-synapse.service")
         server.wait_until_succeeds("curl --fail http://127.0.0.1:8008/_matrix/client/versions")
         server.succeed("python3 /etc/commonground-matrix-test.py verify")
+        server.succeed("systemctl restart postgresql-setup.service")
+        server.succeed("runuser -u commonground -- psql -v ON_ERROR_STOP=1 -d commonground -c 'SELECT 1'")
+        server.fail("runuser -u matrix-synapse -- psql -d commonground -c 'SELECT 1'")
+        server.fail("runuser -u commonground -- psql -d matrix-synapse -c 'SELECT 1'")
   '';
 }
