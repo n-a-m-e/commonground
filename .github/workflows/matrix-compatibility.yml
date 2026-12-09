@@ -74,9 +74,10 @@ jobs:
           (cd candidate-a; sha256sum -c candidate-sha256.txt)
           cp candidate-a/candidate-sha256.txt evidence/
           cp -r candidate-a/nix/compose-catalogue/. nix/compose-catalogue/
+          git add -N nix/compose-catalogue/npm/tooling/package-lock.json nix/compose-catalogue/npm/tooling/cache.hash
           nix build .#matrix-candidate --no-update-lock-file --option sandbox true --print-build-logs --out-link result-matrix 2>&1 | tee evidence/nix.log
           cp result-matrix/matrix-tests.txt evidence/
-          cp result-matrix/matrix-probe/importmap-loader.js evidence/
+          test -s result-matrix/matrix-probe/matrixprobe.js
           find -L result-matrix/matrix-probe -type f -printf '%P\n' | LC_ALL=C sort > evidence/browser-files.txt
           nix run .#browser-smoke --no-update-lock-file -- result-matrix --matrix-probe 2>&1 | tee evidence/browser.log
           nix hash path "$(readlink -f result-matrix)" > evidence/nar-hash.txt

@@ -33,7 +33,28 @@ if (cgOfflineNpm) {
     // Fail rather than accidentally reintroducing the separate Webpack/Karma toolchain.
     allprojects {
         tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinToolingSetupTask>().configureEach {
-            doFirst { error("Unexpected Kotlin tooling setup in native production build") }
+            if (System.getenv("CG_MATRIX_WEBPACK") == null) {
+                doFirst { error("Unexpected Kotlin tooling setup in native production build") }
+            } else {
+                doLast {
+                    val expected = file(checkNotNull(System.getenv("CG_TOOLING_LOCK")))
+                    check(destination.file("package-lock.json").get().asFile.readBytes().contentEquals(expected.readBytes())) {
+                        "Kotlin tooling dependency lock changed during offline replay"
+                    }
+                }
+            }
+        }
+    }
+}
+
+// During the isolated standard-browser candidate, capture the lock actually
+// produced by Kotlin's native tooling task (the upstream plugin supplies it).
+System.getenv("CG_TOOLING_RECORD")?.let { record ->
+    allprojects {
+        tasks.withType<org.jetbrains.kotlin.gradle.targets.js.npm.tasks.KotlinToolingSetupTask>().configureEach {
+            doLast {
+                destination.file("package-lock.json").get().asFile.copyTo(file(record), overwrite = true)
+            }
         }
     }
 }

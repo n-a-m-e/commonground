@@ -9,6 +9,14 @@ let
     hash = lib.removeSuffix "\n" (builtins.readFile (lockDir + "/cache.hash"));
     fetcherVersion = 1;
   };
+  # Kotlin's standard tooling task ships its own npm lock; record the actual
+  # resulting lock in candidate CI and reuse native fetchNpmDeps for offline replay.
+  toolingDir = lockDir + "/tooling";
+  toolingCache = if matrix && builtins.pathExists (toolingDir + "/cache.hash") then fetchNpmDeps {
+    src = toolingDir;
+    hash = lib.removeSuffix "\n" (builtins.readFile (toolingDir + "/cache.hash"));
+    fetcherVersion = 1;
+  } else null;
   sqlWorker = fetchurl {
     url = "https://raw.githubusercontent.com/sqldelight/sqldelight/fbfb075189298949e4e11a2559f272518903fe55/drivers/web-worker-driver/sqljs/sqljs.worker.js";
     hash = "sha256-F8Ucdb6z3x8JXaaLyDajMShybNqgjglpc8ScyYH1fhc=";
@@ -58,9 +66,21 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     export CG_BINARYEN="${binaryen}/bin/wasm-opt"
     "$CG_BINARYEN" --version
     export CG_OFFLINE_NPM=1
+    ${lib.optionalString matrix ''
+      export CG_MATRIX_WEBPACK=1
+    '' }
     export npm_config_cache="$(mktemp -d)"
     cp -r ${npmCache}/. "$npm_config_cache/"
     chmod -R u+w "$npm_config_cache"
+    ${lib.optionalString (matrix && toolingCache != null) ''
+      cp -r ${toolingCache}/. "$npm_config_cache/"
+      chmod -R u+w "$npm_config_cache"
+      export CG_TOOLING_LOCK="${toolingDir}/package-lock.json"
+    '' }
+    ${lib.optionalString (matrix && toolingCache == null) ''
+      echo "Matrix Webpack tooling lock must be recorded first" >&2
+      exit 1
+    '' }
     export npm_config_offline=true npm_config_audit=false npm_config_fund=false npm_config_ignore_scripts=true
     export npm_config_update_notifier=false
     npm --version
@@ -74,13 +94,15 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   installPhase = ''
     runHook preInstall
     cmp kotlin-js-store/wasm/package-lock.json "${npmLock}"
+    ${lib.optionalString (!matrix) ''
     mkdir -p "$TMPDIR/importmap-tests"
     cp ${../tools/build/canonical-importmap.py} "$TMPDIR/importmap-tests/canonical-importmap.py"
     cp ${../tools/build/test-canonical-importmap.py} "$TMPDIR/importmap-tests/test-canonical-importmap.py"
     python3 "$TMPDIR/importmap-tests/test-canonical-importmap.py"
     # Kotlin emits import maps using an unspecified map iteration order.
     # Canonicalise only the parsed import mapping before assembling the output.
-    python3 ${../tools/build/canonical-importmap.py} ${if matrix then matrixDist else if conformance then "shared/data/build/dist/wasmJs/productionExecutable" else dist}/importmap-loader.js
+    python3 ${../tools/build/canonical-importmap.py} ${if conformance then "shared/data/build/dist/wasmJs/productionExecutable" else dist}/importmap-loader.js
+    '' }
     mkdir -p "$out"
     ${lib.optionalString (!conformance && !matrix) ''
       test -s ${dist}/index.html
@@ -120,8 +142,8 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
         commonground.matrix.TorTransportTest#realTorWithDisabledNetworkNeverFallsBack \
         commonground.matrix.UpstreamTorEngineTest#upstreamLoaderUsesRebuiltNativeLibrary \
         commonground.matrix.UpstreamTorEngineTest#closedTorNeverFallsBack
-      test -s ${matrixDist}/matrixprobe.mjs
-      test -s ${matrixDist}/matrixprobe.wasm
+      test -s ${matrixDist}/matrixprobe.js
+      find ${matrixDist} -type f -name '*.wasm' -print -quit | grep -q .
       mkdir -p "$out/matrix-probe"
       cp -r ${matrixDist}/. "$out/matrix-probe/"
       printf '%s\n' 'Matrix API, SOCKS controls, upstream Tor engine and source-built JNI JVM candidate tests passed' > "$out/matrix-tests.txt"

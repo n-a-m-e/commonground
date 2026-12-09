@@ -1,6 +1,5 @@
 // Test-only Matrix SDK compatibility, not application messaging.
 import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
-import org.jetbrains.kotlin.gradle.dsl.KotlinBrowserBundler
 
 plugins {
     alias(libs.plugins.kotlinMultiplatform)
@@ -15,7 +14,9 @@ kotlin {
     @OptIn(ExperimentalWasmDsl::class)
     wasmJs {
         outputModuleName = "matrixprobe"
-        browser(bundler = KotlinBrowserBundler.NONE)
+        browser {
+            commonWebpackConfig { outputFileName = "matrixprobe.js" }
+        }
         binaries.executable()
     }
     sourceSets {
