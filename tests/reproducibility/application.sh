@@ -44,10 +44,10 @@ case "$mode" in
     git diff --exit-code HEAD
     ;;
   build)
-    case "$target" in web|web-conformance|backend) ;; *) exit 2;; esac
+    case "$target" in web|web-conformance|backend|tor-native) ;; *) exit 2;; esac
     hash_inputs > "$evidence/inputs.txt"
     git rev-parse HEAD > "$evidence/commit.txt"
-    prepare_dependencies "$target"
+    if [[ "$target" != tor-native ]]; then prepare_dependencies "$target"; fi
     build ".#$target" 2>&1 | tee "$evidence/initial.log"
     # Nix --rebuild checks a new local build against the previous result;
     # it must not merely substitute a verified output.
@@ -68,9 +68,16 @@ case "$mode" in
       web) task=':webApp:compileKotlinWasmJs';;
       web-conformance) task=':sqlProbe:compileKotlinWasmJs';;
       backend) task=':server:compileKotlin';;
+      tor-native) task=;;
     esac
-    grep -F "> Task $task" "$evidence/rebuild.log" | grep -vE 'UP-TO-DATE|SKIPPED|FROM-CACHE|NO-SOURCE'
-    if [[ "$target" != backend ]]; then
+    if [[ "$target" == tor-native ]]; then
+      grep -F 'cargoBuildHook flags:' "$evidence/rebuild.log"
+      grep -F 'tor-kmp native library loaded and JNI call returned 32 bytes' "$evidence/rebuild.log"
+      test -s "$out/lib/libtorkmp.so"
+    else
+      grep -F "> Task $task" "$evidence/rebuild.log" | grep -vE 'UP-TO-DATE|SKIPPED|FROM-CACHE|NO-SOURCE'
+    fi
+    if [[ "$target" == web || "$target" == web-conformance ]]; then
       sed -n 's/^.*CG-WASM-STAGE /CG-WASM-STAGE /p' "$evidence/rebuild.log" | LC_ALL=C sort > "$evidence/wasm-stages.txt"
       grep -E 'CG-WASM-STAGE .*:compileProductionExecutableKotlinWasmJs ' "$evidence/wasm-stages.txt"
       grep -E 'CG-WASM-STAGE .*:compileProductionExecutableKotlinWasmJsOptimize ' "$evidence/wasm-stages.txt"
@@ -93,11 +100,15 @@ case "$mode" in
     git diff --exit-code HEAD
     ;;
   compare)
-    case "$target" in web|web-conformance|backend) ;; *) exit 2;; esac
+    case "$target" in web|web-conformance|backend|tor-native) ;; *) exit 2;; esac
     for builder in a b; do
       d="$evidence/builder-$builder"
       test "$(cat "$d/commit.txt")" = "$(git rev-parse HEAD)"
       hash_inputs | cmp - "$d/inputs.txt"
+      if [[ "$target" == tor-native ]]; then
+        grep -F 'cargoBuildHook flags:' "$d/rebuild.log"
+        grep -F 'tor-kmp native library loaded and JNI call returned 32 bytes' "$d/rebuild.log"
+      fi
       mkdir "$d/output"
       python3 - "$d" <<'PY'
 import pathlib, sys, tarfile
@@ -109,7 +120,7 @@ PY
       (cd "$d/output"; sha256sum -c ../files.txt)
       (cd "$d/output"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) | cmp - "$d/files.txt"
     done
-    if [[ "$target" != backend ]]; then
+    if [[ "$target" == web || "$target" == web-conformance ]]; then
       diff -u "$evidence/builder-a/wasm-stages.txt" "$evidence/builder-b/wasm-stages.txt" > "$evidence/stage-diff.txt" || true
     fi
     if ! cmp "$evidence/builder-a/nar-hash.txt" "$evidence/builder-b/nar-hash.txt" || ! cmp "$evidence/builder-a/files.txt" "$evidence/builder-b/files.txt"; then
@@ -118,7 +129,7 @@ PY
       exit 1
     fi
     # Verify the independently rebuilt bytes in a real browser before issuing a receipt.
-    if [[ "$target" != backend ]]; then
+    if [[ "$target" == web || "$target" == web-conformance ]]; then
       browser_args=()
       if [[ "$target" == web-conformance ]]; then browser_args+=(--sql-probe); fi
       for builder in a b; do

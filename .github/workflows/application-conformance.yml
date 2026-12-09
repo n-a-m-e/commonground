@@ -1,4 +1,4 @@
-name: CommonGround independent application conformance
+name: CommonGround independent application and native conformance
 on:
   workflow_dispatch:
   push:
@@ -51,7 +51,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [web, web-conformance, backend]
+        package: [web, web-conformance, backend, tor-native]
         builder: [a, b]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -60,7 +60,7 @@ jobs:
       - uses: ./.github/actions/setup-nix
         with:
           cache: read-only
-      - name: Rebuild actual application from locked inputs
+      - name: Rebuild actual package from locked inputs
         env:
           PACKAGE: ${{ matrix.package }}
         run: bash tests/reproducibility/application.sh build "$PACKAGE" "$RUNNER_TEMP/evidence"
@@ -77,7 +77,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        package: [web, web-conformance, backend]
+        package: [web, web-conformance, backend, tor-native]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
