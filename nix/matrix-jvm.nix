@@ -32,6 +32,11 @@
 exec ${jdk}/bin/java -cp "$out/tor-route-probe/native:$out/tor-route-probe/lib/*" commonground.matrix.TorRouteProbeKt
 EOF
       chmod +x "$out/tor-route-probe/run"
+      cat > "$out/tor-route-probe/run-messaging-fixture" <<EOF
+#!${runtimeShell}
+exec ${jdk}/bin/java -cp "$out/tor-route-probe/lib/*" commonground.matrix.SynapseMessagingFixtureKt "\$@"
+EOF
+      chmod +x "$out/tor-route-probe/run-messaging-fixture"
 
     printf '%s\n' 'Matrix API, upstream Tor fail-closed and source-built JNI JVM candidate tests passed' > "$out/matrix-tests.txt"
     runHook postInstall

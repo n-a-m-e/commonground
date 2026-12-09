@@ -18,7 +18,10 @@ kotlin {
         }
         jvmMain {
             kotlin.srcDir("../../../shared/communication/src/jvmMain/kotlin")
-            dependencies { implementation(libs.tor.ktor) }
+            dependencies {
+                implementation(libs.tor.ktor)
+                implementation(libs.ktor.client.java.fixture)
+            }
         }
         commonTest.dependencies { implementation(kotlin("test")) }
     }

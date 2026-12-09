@@ -99,6 +99,7 @@ jobs:
       - uses: ./.github/actions/setup-nix
         with:
           cache: read-only
+          kvm: 'true'
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
           name: recorded-locks-a
@@ -122,6 +123,10 @@ jobs:
           nix build .#backend --no-update-lock-file --option sandbox true --print-build-logs
       - name: Verify native Matrix with the same candidate lock
         run: bash tools/build/verify-matrix.sh matrix-evidence
+      - name: Verify authenticated Trixnity messaging in the private NixOS VM
+        run: |
+          set -euo pipefail
+          nix build .#server-messaging-integration --no-update-lock-file --option sandbox true --print-build-logs 2>&1 | tee matrix-evidence/server-messaging.log
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

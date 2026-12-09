@@ -165,6 +165,10 @@
       tor-native = torNative;
       # One full VM test, separate from static Pages checks.
       server-integration = pkgs.testers.runNixOSTest (import ./tests/integration/integration.nix { inherit backend; });
+      # Explicit candidate uses the same fixture with the upstream Kotlin SDK.
+      server-messaging-integration = pkgs.testers.runNixOSTest (import ./tests/integration/integration.nix {
+        inherit backend; matrixFixture = matrixCandidate;
+      });
       inherit site documentation;
       catalogue-json = catalogueJson;
       web = recordingPackage;
