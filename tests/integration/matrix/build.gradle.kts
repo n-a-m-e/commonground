@@ -24,7 +24,11 @@ kotlin {
             implementation(libs.ktor.client.mock)
             implementation(libs.kotlinx.coroutines.core)
         }
-        jvmMain.dependencies { implementation(libs.ktor.client.okhttp) }
+        jvmMain.dependencies {
+            implementation(libs.ktor.client.okhttp)
+            implementation(libs.tor.ktor)
+        }
+        wasmJsMain.dependencies { implementation(libs.trixnity.indexeddb) }
         commonTest.dependencies { implementation(kotlin("test")) }
     }
 }

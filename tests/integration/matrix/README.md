@@ -35,3 +35,9 @@ Tor-only transport. Never enable ordinary browser fetch as a Tor fallback.
 ## Browser initializer diagnosis
 
 Run 48206938063 reached real Wasm execution and failed with `SerializationException: Serializer for class 'RoomMessageEventContent' is not found` during the versions phase despite Ktor alignment. Upstream v5.10.1 default mapping uses `messageOf<RoomMessageEventContent>` and already uses explicit serializers for several RTC types to avoid optimized-Wasm failures. Candidate repair enables the pinned Kotlin serialization compiler plugin in the consuming fixture and exercises both the explicit room message serializer and compiler-generated lookup before constructing the unchanged full default Matrix API client. This is a diagnostic/linkage repair hypothesis; it must pass the original browser checks and is not a verified upstream fix. No event mappings removed.
+
+## Upstream adapters (candidate)
+
+Use the existing tor-kmp `tor-ktor` engine on JVM/native targets, not a new transport implementation. The closed-Tor test injects the actual upstream engine into Trixnity and verifies no direct connection to a reachable loopback listener. Existing SOCKS positive and negative tests remain as controls until replacement evidence. The Maven 0.2.1 native binaries are candidate-only; the separate source-built JNI artifact is not yet wired into this SDK and production reproducibility is not established. tor-ktor does not target browser Wasm.
+
+The browser uses the upstream Trixnity IndexedDB repository module and verifies account metadata survives reopening, then deletes the fictional record. No CommonGround Matrix database or media storage implementation. SQLDelight is for CommonGround records only. The full default Matrix mappings remain enabled; prior Wasm error advanced from RoomMessageEventContent to EncryptedMessageEventContent in run 48208497861, indicating multiple serializer reachability problems. Do not mask them by removing mappings.

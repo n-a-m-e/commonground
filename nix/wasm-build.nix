@@ -116,7 +116,7 @@ PY
 import xml.etree.ElementTree as ET
 from pathlib import Path
 base = Path("tests/integration/matrix/build/test-results/jvmTest")
-for name, count in (("MatrixProbeTest", 2), ("TorTransportTest", 4)):
+for name, count in (("MatrixProbeTest", 2), ("TorTransportTest", 4), ("UpstreamTorEngineTest", 1)):
     suite = ET.parse(base / ("TEST-commonground.matrix." + name + ".xml")).getroot()
     assert int(suite.attrib["tests"]) == count, (name, suite.attrib)
     assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib

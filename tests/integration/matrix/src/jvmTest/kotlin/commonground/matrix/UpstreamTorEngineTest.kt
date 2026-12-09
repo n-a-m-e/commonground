@@ -1,0 +1,52 @@
+package commonground.matrix
+
+import de.connect2x.trixnity.clientserverapi.client.MatrixClientServerApiClientImpl
+import io.github.androidpoet.tor.Isolation
+import io.github.androidpoet.tor.Tor
+import io.github.androidpoet.tor.TorConfig
+import io.github.androidpoet.tor.ktor.TorEngine
+import io.ktor.http.Url
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.net.SocketTimeoutException
+import java.nio.file.Files
+import kotlin.test.Test
+import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
+
+class UpstreamTorEngineTest {
+    @Test fun closedTorNeverFallsBack() = runBlocking<Unit> {
+        val directory = Files.createTempDirectory("cg-upstream-tor")
+        try {
+            ServerSocket(0, 16, InetAddress.getByName("127.0.0.1")).use { target ->
+                target.soTimeout = 1500
+                val torClient = Tor(TorConfig(dataDirectory = directory.toString()))
+                torClient.close()
+                val engine = TorEngine.create {
+                    tor = torClient
+                    isolation = Isolation("fictional-matrix-account")
+                }
+                try {
+                    val client = MatrixClientServerApiClientImpl(
+                        baseUrl = Url("http://127.0.0.1:${target.localPort}"),
+                        httpClientEngine = engine,
+                        httpClientConfig = { followRedirects = false },
+                    )
+                    try {
+                        assertTrue(withTimeout(10_000) { client.server.getVersions() }.isFailure)
+                        assertFailsWith<SocketTimeoutException> { target.accept().close() }
+                    } finally {
+                        client.close()
+                    }
+                } finally {
+                    engine.close()
+                    torClient.close()
+                }
+            }
+        } finally {
+            directory.toFile().deleteRecursively()
+        }
+    }
+}

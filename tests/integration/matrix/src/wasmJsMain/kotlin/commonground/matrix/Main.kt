@@ -13,6 +13,8 @@ fun main() {
             MatrixProbe.versions()
             println("Matrix phase: server error")
             MatrixProbe.serverError()
+            println("Matrix phase: upstream IndexedDB repository")
+            verifyMatrixPersistence()
             mark("pass")
         } catch (error: Throwable) {
             var cause: Throwable? = error
