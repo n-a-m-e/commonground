@@ -19,7 +19,7 @@ Local equivalent (Linux with Nix and flakes enabled):
     nix build .#gradle-deps-update --out-link result-updater
     ./result-updater
     git add nix/compose-catalogue/deps.json
-    nix build .#compose-catalogue --option sandbox true --print-build-logs
+    nix build .#web --option sandbox true --print-build-logs
 
 Check the resulting gallery and data. Kotlin/Wasm may need additional explicit Node/Yarn/npm inputs and offline cache handling; the first experiment deliberately exposes these gaps rather than bypassing sandboxing.
 

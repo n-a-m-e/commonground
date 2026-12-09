@@ -18,3 +18,7 @@ Receipt issuance now requires browser execution for web packages. Production sti
 requires complete distributed site, all target platforms, service closure, security
 and independent release verification per reproducible-releases.md. No production
 approval or automatic reference removal follows from this audit.
+
+## Latest evidence (2026-12-09)
+
+Revision 8f60453, [48211964391](https://github.com/n-a-m-e/commonground/actions/runs/48211964391): all six builds, three comparisons and four missing/tampered negative cases passed, including assembled site NAR equality, browser execution of both sites and both SQLDelight artifacts. Independent web recording [48211964272](https://github.com/n-a-m-e/commonground/actions/runs/48211964272) initially had one recorder fail resolving Kotlin plugin 2.5.0; rerun requested and pending at review. Retain reference until the two recordings match and sandbox/browser validation passes. No production release authorised.

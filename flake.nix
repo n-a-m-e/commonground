@@ -90,7 +90,6 @@
       depsFile = ./nix/compose-catalogue/deps.json;
       lockDir = ./nix/compose-catalogue/npm;
     };
-    composeCatalogue = recordingPackage;
     webConformance = recordingPackage.override {
       conformance = true;
       dependencyCache = recordingPackage.mitmCache;
@@ -132,7 +131,7 @@
     '';
     site = pkgs.runCommand "commonground-pages" { nativeBuildInputs = [ pkgs.python312 ]; inherit sourceRevision; } ''
       mkdir -p "$out"
-      cp -r ${composeCatalogue}/. "$out/"
+      cp -r ${recordingPackage}/. "$out/"
       test ! -e "$out/sql-probe"
       test ! -e "$out/sqlprobe.mjs"
       test ! -e "$out/features"
@@ -183,7 +182,7 @@
       '';
     };
     updateShell = pkgs.mkShell {
-      inputsFrom = [ backend composeCatalogue ];
+      inputsFrom = [ backend recordingPackage ];
       packages = [ pkgs.git pkgs.cacert pkgs.prefetch-npm-deps ];
       WASM_TEMPLATE_SRC = wasm-template.outPath;
     };
@@ -198,7 +197,7 @@
       server-integration = pkgs.testers.runNixOSTest (import ./tests/integration/integration.nix);
       inherit site documentation;
       catalogue-json = catalogueJson;
-      web = composeCatalogue;
+      web = recordingPackage;
       web-conformance = webConformance;
       matrix-candidate = matrixCandidate;
       matrix-deps-update = matrixCandidate.mitmCache.updateScript;
@@ -206,10 +205,9 @@
       review-dates = reviewDates;
       update-locks = updateLocks;
       inherit (pkgs) prefetch-npm-deps;
-      compose-catalogue = composeCatalogue;
       wasm-reference = wasmReference;
       wasm-reference-deps-update = wasmReference.mitmCache.updateScript;
-      gradle-deps-update = composeCatalogue.mitmCache.updateScript;
+      gradle-deps-update = recordingPackage.mitmCache.updateScript;
     };
     nixosModules.server = import ./nix/server/default.nix;
     nixosModules.backend = { ... }: {
@@ -222,7 +220,7 @@
     checks.${system} = {
       catalogue = catalogueJson;
       documentation = documentation;
-      web = composeCatalogue;
+      web = recordingPackage;
       web-conformance = webConformance;
       dependency-locks = lockCheck;
       schema = docs.schemaCheck;
