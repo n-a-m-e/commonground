@@ -133,7 +133,7 @@
       text = ''
         export PLAYWRIGHT_BROWSERS_PATH="${pkgs.playwright-driver.browsers}"
         export PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
-        python ${./catalogue-tools/smoke_browser.py} "$@"
+        python ${./tests/e2e/browser.py} "$@"
       '';
     };
     reviewDates = pkgs.writeShellApplication {
@@ -153,9 +153,9 @@
         export WASM_TEMPLATE_SRC="${wasm-template.outPath}"
         export CG_REFERENCE_PATCH="${./nix/wasm-reference/web-only.py}"
         export CG_WASM_TOOLS="${./nix/wasm-tools.gradle.kts}"
-        export CG_NPM_UPDATER="${./nix/update-npm-lock.sh}"
+        export CG_NPM_UPDATER="${./tools/dependencies/update-npm-lock.sh}"
         export NIX_SSL_CERT_FILE="''${NIX_SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
-        exec bash ${./nix/update-locks.sh} "$@"
+        exec bash ${./tools/dependencies/update-locks.sh} "$@"
       '';
     };
     updateShell = pkgs.mkShell {

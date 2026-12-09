@@ -13,15 +13,15 @@ on:
         default: false
   pull_request:
     paths:
-      - 'nix/update-locks.sh'
-      - 'nix/update-npm-lock.sh'
+      - 'tools/dependencies/update-locks.sh'
+      - 'tools/dependencies/update-npm-lock.sh'
       - 'flake.nix'
       - '.github/workflows/dependency-maintenance.yml'
   push:
     branches: [main]
     paths:
-      - 'nix/update-locks.sh'
-      - 'nix/update-npm-lock.sh'
+      - 'tools/dependencies/update-locks.sh'
+      - 'tools/dependencies/update-npm-lock.sh'
       - 'flake.nix'
       - '.github/workflows/dependency-maintenance.yml'
 permissions:
