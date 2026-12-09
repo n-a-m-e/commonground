@@ -26,10 +26,17 @@ with tempfile.TemporaryDirectory() as directory:
             url = f"http://127.0.0.1:{server.server_port}/commonground/"
             if sys.argv[2:] == ["--matrix-probe"]:
                 assert (Path(sys.argv[1]) / "matrix-probe/index.html").is_file()
-                page.on("console", lambda message: print("Matrix console:", message.text))
+                page.on("console", lambda message: print("Matrix console:", message.type, message.text, flush=True))
+                page.on("pageerror", lambda error: print("Matrix page error:", error, flush=True))
+                page.on("requestfailed", lambda request: print("Matrix request failed:", request.url, request.failure, flush=True))
                 page.route("**/*", lambda route: route.continue_() if route.request.url.startswith(url) else route.abort())
                 page.goto(url + "matrix-probe/")
-                page.wait_for_function("['pass', 'fail'].includes(document.documentElement.dataset.matrixProbe)", timeout=60000)
+                try:
+                    page.wait_for_function("['pass', 'fail'].includes(document.documentElement.dataset.matrixProbe)", timeout=60000)
+                except Exception:
+                    print("Matrix startup errors:", errors, flush=True)
+                    print("Matrix loaded resources:", page.evaluate("performance.getEntriesByType('resource').map(x => x.name)"), flush=True)
+                    raise
                 assert page.evaluate("document.documentElement.dataset.matrixProbe") == "pass", errors
                 assert not errors, errors
                 print("Matrix candidate browser compatibility passed")

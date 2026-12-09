@@ -73,11 +73,15 @@
       ];
     };
     # Explicit candidate only. Its lock recording uses a disposable checkout.
+    torNative = pkgs.callPackage ./nix/packages/tor.nix {
+      src = tor-kmp-src.outPath + "/native";
+    };
     matrixCandidate = pkgs.callPackage ./nix/wasm-build.nix {
       src = matrixSource;
       depsFile = ./nix/compose-catalogue/deps.json;
       lockDir = ./nix/compose-catalogue/npm;
       matrix = true;
+      inherit torNative;
     };
     # Stable content-based catalogue identity, not a global Git commit.
     catalogueRevision = builtins.baseNameOf (toString catalogueSource);
@@ -187,7 +191,7 @@
     packages.${system} = {
       default = site;
       inherit backend;
-      tor-native = pkgs.callPackage ./nix/packages/tor.nix { src = tor-kmp-src.outPath + "/native"; };
+      tor-native = torNative;
       backend-integration = pkgs.testers.runNixOSTest (import ./tests/integration/backend.nix { inherit backend; });
       backend-deps-update = backend.mitmCache.updateScript;
       # Explicit VM target: separate from static Pages checks.

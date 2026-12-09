@@ -1,7 +1,7 @@
 # Native Nixpkgs Gradle and npm dependency caches. Production and test distributions stay separate.
 { lib, callPackage, fetchNpmDeps, fetchurl, gradle, jdk, python312, nodejs,
   binaryen, tor, src, depsFile, lockDir, reference ? false,
-  conformance ? false, matrix ? false, dependencyCache ? null }:
+  conformance ? false, matrix ? false, dependencyCache ? null, torNative ? null }:
 let
   npmLock = lockDir + "/package-lock.json";
   npmCache = fetchNpmDeps {
@@ -48,6 +48,12 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     chmod u+w kotlin-js-store/wasm/package-lock.json
   '';
   preBuild = ''
+    ${lib.optionalString matrix ''
+      # Use the source-built library via upstream's existing JVM resource loader.
+      export CG_TOR_NATIVE_LIBRARY="${torNative}/lib/libtorkmp.so"
+      install -Dm644 "$CG_TOR_NATIVE_LIBRARY" tests/integration/matrix/src/jvmTest/resources/tor-kmp/native/linux-x86-64/libtorkmp.so
+    ''}
+
     export TZ=UTC LC_ALL=C.UTF-8 LANG=C.UTF-8
     export BINARYEN_CORES=1
     export CG_NODE="${nodejs}/bin/node"
@@ -116,15 +122,16 @@ PY
 import xml.etree.ElementTree as ET
 from pathlib import Path
 base = Path("tests/integration/matrix/build/test-results/jvmTest")
-for name, count in (("MatrixProbeTest", 2), ("TorTransportTest", 4), ("UpstreamTorEngineTest", 1)):
+for name, count in (("MatrixProbeTest", 2), ("TorTransportTest", 4), ("UpstreamTorEngineTest", 2)):
     suite = ET.parse(base / ("TEST-commonground.matrix." + name + ".xml")).getroot()
     assert int(suite.attrib["tests"]) == count, (name, suite.attrib)
     assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
 PY
       test -s ${matrixDist}/matrixprobe.mjs
+      test -s ${matrixDist}/matrixprobe.wasm
       mkdir -p "$out/matrix-probe"
       cp -r ${matrixDist}/. "$out/matrix-probe/"
-      printf '%s\n' 'Matrix API and Tor proxy JVM candidate tests passed' > "$out/matrix-tests.txt"
+      printf '%s\n' 'Matrix API, SOCKS controls, upstream Tor engine and source-built JNI JVM candidate tests passed' > "$out/matrix-tests.txt"
     ''}
     runHook postInstall
   '';

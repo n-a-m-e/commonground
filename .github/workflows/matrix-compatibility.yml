@@ -76,6 +76,8 @@ jobs:
           cp -r candidate-a/nix/compose-catalogue/. nix/compose-catalogue/
           nix build .#matrix-candidate --no-update-lock-file --option sandbox true --print-build-logs --out-link result-matrix 2>&1 | tee evidence/nix.log
           cp result-matrix/matrix-tests.txt evidence/
+          cp result-matrix/matrix-probe/importmap-loader.js evidence/
+          find -L result-matrix/matrix-probe -type f -printf '%P\n' | LC_ALL=C sort > evidence/browser-files.txt
           nix run .#browser-smoke --no-update-lock-file -- result-matrix --matrix-probe 2>&1 | tee evidence/browser.log
           nix hash path "$(readlink -f result-matrix)" > evidence/nar-hash.txt
           printf '%s\n' 'Candidate only; release_authorized=false' > evidence/status.txt

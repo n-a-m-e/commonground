@@ -15,8 +15,23 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
+import kotlin.test.assertContentEquals
+import kotlin.test.assertEquals
 
 class UpstreamTorEngineTest {
+    @Test fun upstreamLoaderUsesRebuiltNativeLibrary() {
+        // Use the SDK's existing resource-loading path. Verify the actual bytes
+        // it will read before calling its real JNI bridge, without bootstrapping.
+        val expected = Files.readAllBytes(java.nio.file.Path.of(
+            checkNotNull(System.getenv("CG_TOR_NATIVE_LIBRARY"))
+        ))
+        val bridge = Class.forName("io.github.androidpoet.tor.internal.TorBridge", false, Tor::class.java.classLoader)
+        val resource = checkNotNull(bridge.getResourceAsStream("/tor-kmp/native/linux-x86-64/libtorkmp.so"))
+        assertContentEquals(expected, resource.use { it.readBytes() })
+        val bytes = bridge.getMethod("randomBytes", Integer.TYPE).invoke(null, 32) as ByteArray
+        assertEquals(32, bytes.size)
+    }
+
     @Test fun closedTorNeverFallsBack() = runBlocking<Unit> {
         val directory = Files.createTempDirectory("cg-upstream-tor")
         try {
