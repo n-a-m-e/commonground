@@ -80,6 +80,14 @@ PY
       nix shell github:NixOS/nixpkgs/300bae71132bafa9129482de1f63f66e7dd22543#diffoscope --command diffoscope --text "$evidence/cross-builder-diff.txt" --max-report-size 10000000 "$evidence/builder-a/output" "$evidence/builder-b/output" || true
       exit 1
     fi
+    # Verify the independently rebuilt bytes in a real browser before issuing a receipt.
+    if [[ "$target" != backend ]]; then
+      browser_args=()
+      if [[ "$target" == web-conformance ]]; then browser_args+=(--sql-probe); fi
+      for builder in a b; do
+        nix run .#browser-smoke --no-update-lock-file -- "$evidence/builder-$builder/output" "${browser_args[@]}" 2>&1 | tee "$evidence/browser-$builder.log"
+      done
+    fi
     python3 - "$target" "$evidence" <<'PY'
 import hashlib, json, os, pathlib, subprocess, sys
 target, directory = sys.argv[1:]
@@ -105,39 +113,55 @@ PY
   negative)
     case "$target" in missing|tampered) ;; *) exit 2;; esac
     receipt="$4"
+    package="${NEGATIVE_PACKAGE:-backend}"
+    case "$package" in backend) lock=nix/server/backend-deps.json;; web) lock=nix/compose-catalogue/deps.json;; *) exit 2;; esac
     hash_inputs > "$evidence/inputs.txt"
-    python3 - "$receipt" "$evidence/inputs.txt" <<'PY'
+    python3 - "$receipt" "$evidence/inputs.txt" "$package" <<'PY'
 import json, os, pathlib, subprocess, sys
 d=json.load(open(sys.argv[1]))
-assert d["package"]=="backend" and d["result"]=="pass" and not d["release_authorized"]
+assert d["package"]==sys.argv[3] and d["result"]=="pass" and not d["release_authorized"]
 assert d["run"]==os.environ["GITHUB_RUN_ID"]
 assert d["commit"]==subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
 assert d["inputs"]==pathlib.Path(sys.argv[2]).read_text().splitlines()
 PY
     # Realise the complete known-good locked cache before removing one entry.
     # An unrelated Maven fetch outage is not evidence of rejection.
-    build .#backend.mitmCache 2>&1 | tee "$evidence/baseline-deps.log"
-    build .#backend 2>&1 | tee "$evidence/baseline-build.log"
-    out=$(nix build .#backend --no-link --no-update-lock-file --print-out-paths)
+    build ".#$package.mitmCache" 2>&1 | tee "$evidence/baseline-deps.log"
+    if [[ "$package" == web ]]; then build .#web.npmCache; fi
+    build ".#$package" 2>&1 | tee "$evidence/baseline-build.log"
+    out=$(nix build ".#$package" --no-link --no-update-lock-file --print-out-paths)
     test "$(nix hash path --type sha256 "$out")" = "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["nar_hash"])' "$receipt")"
-    cp nix/server/backend-deps.json "$evidence/original.json"
-    python3 - "$target" "$evidence" <<'PY'
+    cp "$lock" "$evidence/original.json"
+    python3 - "$target" "$evidence" "$package" "$lock" <<'PY'
 import json, pathlib, sys, tomllib
-case, directory=sys.argv[1:]
-p=pathlib.Path("nix/server/backend-deps.json")
+case, directory, package, lock=sys.argv[1:]
+p=pathlib.Path(lock)
 d=json.loads(p.read_text())
-v=tomllib.loads(pathlib.Path("gradle/libs.versions.toml").read_text())["versions"]["ktor"]
-entry=d["https://repo.maven.apache.org/maven2"][f"io/ktor#ktor-server-netty-jvm/{v}"]
-pathlib.Path(directory,"original-hash.txt").write_text(entry["jar"]+"\n")
-pathlib.Path(directory,"diagnostic.txt").write_text(f"ktor-server-netty-jvm-{v}\n")
-if case=="missing":
-    del entry["jar"]
+versions=tomllib.loads(pathlib.Path("gradle/libs.versions.toml").read_text())["versions"]
+if package=="backend":
+    v=versions["ktor"]
+    artifact=f"ktor-server-netty-jvm-{v}"
+    key=f"io/ktor#ktor-server-netty-jvm/{v}"
+    extension="jar"
 else:
-    entry["jar"]="sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
+    v=versions["composeMultiplatform"]
+    artifact=f"runtime-wasm-js-{v}"
+    key=f"org/jetbrains/compose/runtime/runtime-wasm-js/{v}/{artifact}"
+    extension="klib"
+repository=d["https://repo.maven.apache.org/maven2"]
+entry=repository[key]
+pathlib.Path(directory,"original-hash.txt").write_text(entry[extension]+"\n")
+pathlib.Path(directory,"diagnostic.txt").write_text(artifact+"\n")
+if case=="missing":
+    del entry[extension]
+    if not entry:
+        del repository[key]
+else:
+    entry[extension]="sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU="
 p.write_text(json.dumps(d,indent=1)+"\n")
 PY
-    cp nix/server/backend-deps.json "$evidence/altered.json"
-    if build "path:$PWD#backend" > "$evidence/negative.log" 2>&1; then
+    cp "$lock" "$evidence/altered.json"
+    if build "path:$PWD#$package" > "$evidence/negative.log" 2>&1; then
       echo 'Invalid dependency lock built successfully' >&2; exit 1
     fi
     diagnostic=$(cat "$evidence/diagnostic.txt")

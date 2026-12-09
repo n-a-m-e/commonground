@@ -14,6 +14,7 @@ on:
       - 'flake.nix'
       - 'flake.lock'
       - '.github/workflows/server-integration.yml'
+      - '.github/actions/setup-nix/**'
   push:
     branches: [main]
     paths:
@@ -29,6 +30,7 @@ on:
       - 'flake.nix'
       - 'flake.lock'
       - '.github/workflows/server-integration.yml'
+      - '.github/actions/setup-nix/**'
   workflow_dispatch:
 permissions:
   contents: read
@@ -51,14 +53,9 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - name: Require hardware virtualisation
-        run: |
-          test -c /dev/kvm
-          sudo chmod a+rw /dev/kvm
-      - uses: cachix/install-nix-action@3dc140bfc76c49fbd4dd958429132e3746bcb086
+      - uses: ./.github/actions/setup-nix
         with:
-          extra_nix_config: |
-            system-features = nixos-test benchmark big-parallel kvm
+          kvm: 'true'
       - name: Build and test native server
         env:
           TARGET: ${{ matrix.target }}

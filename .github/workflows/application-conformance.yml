@@ -79,6 +79,7 @@ jobs:
             evidence/receipt.json
             evidence/candidate-manifest.json
             evidence/stage-diff.txt
+            evidence/browser-*.log
           if-no-files-found: error
       - name: Preserve cross-builder differences
         if: failure()
@@ -87,6 +88,7 @@ jobs:
           name: ${{ matrix.package }}-differences
           path: |
             evidence/*diff.txt
+            evidence/browser-*.log
             evidence/builder-*/files.txt
             evidence/builder-*/wasm-stages.txt
             evidence/builder-*/nar-hash.txt
@@ -100,6 +102,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        package: [backend, web]
         case: [missing, tampered]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -110,15 +113,16 @@ jobs:
           cache: read-only
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
         with:
-          name: backend-verification
+          name: ${{ matrix.package }}-verification
           path: receipt
-      - name: Require real backend dependency rejection
+      - name: Require actual package dependency rejection
         env:
           TEST_CASE: ${{ matrix.case }}
+          NEGATIVE_PACKAGE: ${{ matrix.package }}
         run: bash tests/reproducibility/application.sh negative "$TEST_CASE" "$RUNNER_TEMP/evidence" receipt/receipt.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: backend-negative-${{ matrix.case }}
+          name: ${{ matrix.package }}-negative-${{ matrix.case }}
           path: ${{ runner.temp }}/evidence/
           if-no-files-found: error
