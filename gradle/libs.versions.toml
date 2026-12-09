@@ -14,6 +14,8 @@ torKmp = "0.2.1"
 junit = "5.11.4"
 sqldelight = "2.2.1"
 sqlJs = "1.8.0"
+postgresJdbc = "42.7.15"
+junixsocket = "2.11.1"
 kotlinxBrowser = "0.5.0"
 
 [libraries]
@@ -39,6 +41,11 @@ ktor-test = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
 junit-bom = { module = "org.junit:junit-bom", version.ref = "junit" }
 junit-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 sqldelight-runtime = { module = "app.cash.sqldelight:runtime", version.ref = "sqldelight" }
+sqldelight-postgresql-dialect = { module = "app.cash.sqldelight:postgresql-dialect", version.ref = "sqldelight" }
+sqldelight-jdbc-driver = { module = "app.cash.sqldelight:jdbc-driver", version.ref = "sqldelight" }
+postgresql-jdbc = { module = "org.postgresql:postgresql", version.ref = "postgresJdbc" }
+junixsocket-common = { module = "com.kohlschutter.junixsocket:junixsocket-common", version.ref = "junixsocket" }
+junixsocket-native-common = { module = "com.kohlschutter.junixsocket:junixsocket-native-common", version.ref = "junixsocket" }
 sqldelight-async-extensions = { module = "app.cash.sqldelight:async-extensions", version.ref = "sqldelight" }
 sqldelight-sqlite-driver = { module = "app.cash.sqldelight:sqlite-driver", version.ref = "sqldelight" }
 sqldelight-web-worker-driver = { module = "app.cash.sqldelight:web-worker-driver", version.ref = "sqldelight" }

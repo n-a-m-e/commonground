@@ -1,0 +1,17 @@
+insertEntity:
+INSERT INTO cg_fixture_entity (entity_id, label) VALUES (?, ?);
+
+insertEvent:
+INSERT INTO cg_fixture_event (event_id, entity_id, description) VALUES (?, ?, ?);
+
+entityLabel:
+SELECT label FROM cg_fixture_entity WHERE entity_id = ?;
+
+eventDescription:
+SELECT description FROM cg_fixture_event WHERE event_id = ?;
+
+entityCount:
+SELECT count(*) FROM cg_fixture_entity;
+
+eventCount:
+SELECT count(*) FROM cg_fixture_event;

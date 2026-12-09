@@ -1,0 +1,11 @@
+-- Disposable first vertical slice; not the final Concept/Permission schema.
+CREATE TABLE cg_fixture_entity (
+    entity_id TEXT PRIMARY KEY,
+    label TEXT NOT NULL CHECK (length(label) > 0)
+);
+
+CREATE TABLE cg_fixture_event (
+    event_id TEXT PRIMARY KEY,
+    entity_id TEXT NOT NULL REFERENCES cg_fixture_entity(entity_id),
+    description TEXT NOT NULL
+);

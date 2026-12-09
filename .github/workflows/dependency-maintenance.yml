@@ -123,7 +123,7 @@ jobs:
           nix build .#backend --no-update-lock-file --option sandbox true --print-build-logs
       - name: Verify native Matrix with the same candidate lock
         run: bash tools/build/verify-matrix.sh matrix-evidence
-      - name: Verify authenticated Trixnity messaging in the private NixOS VM
+      - name: Verify authenticated Trixnity messaging and SQLDelight PostgreSQL in the private NixOS VM
         run: |
           set -euo pipefail
           nix build .#server-messaging-integration --no-update-lock-file --option sandbox true --print-build-logs 2>&1 | tee matrix-evidence/server-messaging.log

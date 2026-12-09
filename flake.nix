@@ -41,6 +41,11 @@
       depsFile = ./nix/compose-catalogue/deps.json;
       inherit torNative;
     };
+    postgresDataCandidate = pkgs.callPackage ./nix/server/postgres-data-candidate.nix {
+      src = workspaceSource;
+      dependencyCache = recordingPackage.mitmCache;
+      depsFile = ./nix/compose-catalogue/deps.json;
+    };
     # Stable content-based catalogue identity, not a global Git commit.
     catalogueRevision = builtins.baseNameOf (toString catalogueSource);
     recordingPackage = pkgs.callPackage ./nix/wasm-build.nix {
@@ -59,7 +64,7 @@
     # Only the network-enabled lock updater runs all distribution/test tasks
     # together. Ordinary web compilation does not depend on native Tor.
     fullRecorder = recordingPackage.overrideAttrs (old: {
-      gradleUpdateTask = old.gradleUpdateTask + " " + matrixCandidate.gradleBuildTask;
+      gradleUpdateTask = old.gradleUpdateTask + " " + matrixCandidate.gradleBuildTask + " " + postgresDataCandidate.gradleBuildTask;
       preBuild = old.preBuild + matrixCandidate.preBuild;
     });
     backend = pkgs.callPackage ./nix/server/backend-package.nix {
@@ -168,7 +173,9 @@
       # Explicit candidate uses the same fixture with the upstream Kotlin SDK.
       server-messaging-integration = pkgs.testers.runNixOSTest (import ./tests/integration/integration.nix {
         inherit backend; matrixFixture = matrixCandidate;
+        postgresFixture = postgresDataCandidate;
       });
+      postgres-data-candidate = postgresDataCandidate;
       inherit site documentation;
       catalogue-json = catalogueJson;
       web = recordingPackage;

@@ -1,6 +1,7 @@
-{ backend, matrixFixture ? null }:
+{ backend, matrixFixture ? null, postgresFixture ? null }:
 let
   matrixCommand = if matrixFixture == null then "python3 /etc/commonground-matrix-test.py" else "${matrixFixture}/tor-route-probe/run-messaging-fixture";
+  postgresCommand = if postgresFixture == null then "true" else "runuser -u commonground -- ${postgresFixture}/bin/commonground-postgres-fixture";
 in {
 
   name = if matrixFixture == null then "commonground-full-server-integration" else "commonground-sdk-server-integration";
@@ -53,11 +54,15 @@ in {
         server.succeed("matrix-synapse-register_new_matrix_user -u charlie -p fixture-charlie-password --no-admin")
         server.succeed("${matrixCommand} create")
 
+    ${if postgresFixture != null then ''with subtest("SQLDelight PostgreSQL generated queries, atomic event and rollback"):
+        server.succeed("${postgresCommand} create")
+    '' else ""}
     with subtest("message history survives service restart"):
         server.succeed("systemctl restart postgresql.service")
         server.succeed("systemctl restart matrix-synapse.service")
         server.wait_until_succeeds("curl --fail http://127.0.0.1:8008/_matrix/client/versions")
         server.succeed("${matrixCommand} verify")
+        ${if postgresFixture != null then ''server.succeed("${postgresCommand} verify")'' else "pass"}
         server.succeed("systemctl restart postgresql-setup.service")
         server.succeed("runuser -u commonground -- psql -v ON_ERROR_STOP=1 -d commonground -c 'SELECT 1'")
         server.fail("runuser -u matrix-synapse -- psql -d commonground -c 'SELECT 1'")

@@ -26,6 +26,7 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "commonground"
-include(":core", ":shared", ":webApp", ":sqlProbe", ":server", ":matrixProbe")
+include(":core", ":shared", ":webApp", ":sqlProbe", ":server", ":matrixProbe", ":serverData")
+project(":serverData").projectDir = file("server/data")
 project(":sqlProbe").projectDir = file("shared/data")
 project(":matrixProbe").projectDir = file("tests/integration/matrix")
