@@ -26,7 +26,6 @@ kotlin {
             implementation(libs.kotlinx.coroutines.core)
         }
         jvmMain.dependencies {
-            implementation(libs.ktor.client.okhttp)
             implementation(libs.tor.ktor)
         }
         wasmJsMain.dependencies { implementation(libs.trixnity.indexeddb) }

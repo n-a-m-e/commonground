@@ -1,6 +1,6 @@
 # Native Nixpkgs Gradle and npm dependency caches. Production and test distributions stay separate.
 { lib, callPackage, fetchNpmDeps, fetchurl, prefetch-npm-deps, gradle, jdk, python312, nodejs, runtimeShell,
-  binaryen, tor, src, depsFile, lockDir,
+  binaryen, src, depsFile, lockDir,
   conformance ? false, matrix ? false, dependencyCache ? null, torNative ? null, webpack ? matrix, jvmOnly ? false }:
 let
   npmLock = lockDir + "/package-lock.json";
@@ -31,7 +31,7 @@ let
 in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   pname = if jvmOnly then "commonground-matrix-jvm-candidate" else if matrix then "commonground-matrix-candidate" else if conformance then "commonground-web-conformance" else "commonground-compose-catalogue";
   inherit src;
-  nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ] ++ lib.optional matrix tor ++ lib.optional webpack prefetch-npm-deps;
+  nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ] ++ lib.optional webpack prefetch-npm-deps;
   passthru = { inherit npmCache; };
   gradleBuildTask = if jvmOnly then matrixJvmTasks else if matrix then matrixTasks else if conformance then testTasks else webTask;
   gradleUpdateTask = if matrix then matrixTasks else if webpack then webTask else recordingTasks;
@@ -153,10 +153,6 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     ${lib.optionalString matrix ''
       python3 ${../tools/build/check-junit.py} tests/integration/matrix/build/test-results/jvmTest \
         commonground.matrix.MatrixProbeTest \
-        commonground.matrix.TorTransportTest#unavailableProxyNeverConnectsDirectly \
-        commonground.matrix.TorTransportTest#hostnameSentToSocksAndRejectionPropagates \
-        commonground.matrix.TorTransportTest#matrixResponseTravelsThroughSocksFixture \
-        commonground.matrix.TorTransportTest#realTorWithDisabledNetworkNeverFallsBack \
         commonground.matrix.UpstreamTorEngineTest#upstreamLoaderUsesRebuiltNativeLibrary \
         commonground.matrix.UpstreamTorEngineTest#closedTorNeverFallsBack
       mkdir -p "$out/tor-route-probe/lib"
@@ -173,7 +169,7 @@ EOF
         mkdir -p "$out/matrix-probe"
         cp -r ${matrixDist}/. "$out/matrix-probe/"
       ''}
-      printf '%s\n' 'Matrix API, SOCKS controls, upstream Tor engine and source-built JNI JVM candidate tests passed' > "$out/matrix-tests.txt"
+      printf '%s\n' 'Matrix API, upstream Tor fail-closed and source-built JNI JVM candidate tests passed' > "$out/matrix-tests.txt"
     ''}
     runHook postInstall
   '';

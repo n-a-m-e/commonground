@@ -1,11 +1,6 @@
 name: Matrix and Tor compatibility candidate
 on:
   workflow_dispatch:
-    inputs:
-      live_tor:
-        description: Explicitly run a credential-free public Tor routing check (network enabled)
-        type: boolean
-        default: false
   push:
     branches: [main]
     paths:
@@ -91,7 +86,7 @@ jobs:
           cp result-jvm/matrix-tests.txt evidence/
           nix hash path "$(readlink -f result-jvm)" > evidence/jvm-nar-hash.txt
       - name: Verify positive Tor routing outside the compilation sandbox
-        if: steps.jvm.outcome == 'success' && (inputs.live_tor || contains(github.event.head_commit.message, '[verify-live-tor]'))
+        if: steps.jvm.outcome == 'success'
         run: |
           set -euo pipefail
           timeout 360 result-jvm/tor-route-probe/run 2>&1 | tee evidence/live-tor.log

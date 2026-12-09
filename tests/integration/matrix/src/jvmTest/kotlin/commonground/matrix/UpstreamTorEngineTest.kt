@@ -44,16 +44,20 @@ class UpstreamTorEngineTest {
                     isolation = Isolation("fictional-matrix-account")
                 }
                 try {
-                    val client = MatrixClientServerApiClientImpl(
-                        baseUrl = Url("http://127.0.0.1:${target.localPort}"),
-                        httpClientEngine = engine,
-                        httpClientConfig = { followRedirects = false },
-                    )
-                    try {
-                        assertTrue(withTimeout(10_000) { client.server.getVersions() }.isFailure)
-                        assertFailsWith<SocketTimeoutException> { target.accept().close() }
-                    } finally {
-                        client.close()
+                    // Check both numeric and hostname destinations. A local listener
+                    // detects direct HTTP fallback, including hostname resolution to loopback.
+                    for (host in listOf("127.0.0.1", "localhost")) {
+                        val client = MatrixClientServerApiClientImpl(
+                            baseUrl = Url("http://$host:${target.localPort}"),
+                            httpClientEngine = engine,
+                            httpClientConfig = { followRedirects = false },
+                        )
+                        try {
+                            assertTrue(withTimeout(10_000) { client.server.getVersions() }.isFailure)
+                            assertFailsWith<SocketTimeoutException> { target.accept().close() }
+                        } finally {
+                            client.close()
+                        }
                     }
                 } finally {
                     engine.close()
