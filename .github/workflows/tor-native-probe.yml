@@ -56,7 +56,7 @@ jobs:
       - name: Compare independently compiled native artifacts
         run: |
           set -euo pipefail
-          for file in upstream-commit.txt cargo-lock-sha256.txt flake-lock.txt nar-hash.txt files.txt; do
+          for file in upstream-commit.txt source-nar-hash.txt native-source-nar-hash.txt cargo-lock-sha256.txt flake-lock.txt nar-hash.txt files.txt; do
             test -s "builder-a/$file"
             cmp "builder-a/$file" "builder-b/$file"
           done
