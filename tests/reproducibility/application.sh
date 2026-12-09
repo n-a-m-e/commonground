@@ -14,13 +14,31 @@ hash_inputs() {
 build() {
   nix build "$@" --no-update-lock-file --option sandbox true --max-jobs 2 --print-build-logs --no-link
 }
+# Retry only immutable dependency preparation when the upstream explicitly
+# rate-limits. Never retry compilation, comparison or negative assertions.
+prepare_dependencies() {
+  local package="$1" kind attempt log
+  local kinds=(mitmCache)
+  if [[ "$package" != backend ]]; then kinds+=(npmCache); fi
+  for kind in "${kinds[@]}"; do
+    for attempt in 1 2 3; do
+      log="$evidence/deps-$kind-attempt-$attempt.log"
+      if build ".#$package.$kind" 2>&1 | tee "$log"; then break; fi
+      if (( attempt == 3 )) || ! grep -Eq 'returned error: 429|HTTP[^[:cntrl:]]*429|Too Many Requests' "$log"; then
+        return 1
+      fi
+      # Hash mismatch or a missing dependency is never a transient success.
+      if grep -Eqi 'hash mismatch|returned error: 404' "$log"; then return 1; fi
+      sleep "$((attempt * 30))"
+    done
+  done
+}
 case "$mode" in
   build)
     case "$target" in web|web-conformance|backend) ;; *) exit 2;; esac
     hash_inputs > "$evidence/inputs.txt"
     git rev-parse HEAD > "$evidence/commit.txt"
-    build ".#$target.mitmCache"
-    if [[ "$target" != backend ]]; then build ".#$target.npmCache"; fi
+    prepare_dependencies "$target"
     build ".#$target" 2>&1 | tee "$evidence/initial.log"
     # Nix --rebuild checks a new local build against the previous result;
     # it must not merely substitute a verified output.
@@ -126,8 +144,7 @@ assert d["inputs"]==pathlib.Path(sys.argv[2]).read_text().splitlines()
 PY
     # Realise the complete known-good locked cache before removing one entry.
     # An unrelated Maven fetch outage is not evidence of rejection.
-    build ".#$package.mitmCache" 2>&1 | tee "$evidence/baseline-deps.log"
-    if [[ "$package" == web ]]; then build .#web.npmCache; fi
+    prepare_dependencies "$package"
     build ".#$package" 2>&1 | tee "$evidence/baseline-build.log"
     out=$(nix build ".#$package" --no-link --no-update-lock-file --print-out-paths)
     test "$(nix hash path --type sha256 "$out")" = "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["nar_hash"])' "$receipt")"
