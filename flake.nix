@@ -59,6 +59,20 @@
         ./gradle.properties
       ];
     };
+    matrixSource = pkgs.lib.fileset.toSource {
+      root = ./.;
+      fileset = pkgs.lib.fileset.unions [
+        ./tests/integration/matrix ./gradle ./build.gradle.kts
+        ./settings.gradle.kts ./gradle.properties
+      ];
+    };
+    # Explicit candidate only. Its lock recording uses a disposable checkout.
+    matrixCandidate = pkgs.callPackage ./nix/wasm-build.nix {
+      src = matrixSource;
+      depsFile = ./nix/compose-catalogue/deps.json;
+      lockDir = ./nix/compose-catalogue/npm;
+      matrix = true;
+    };
     # Stable content-based catalogue identity, not a global Git commit.
     catalogueRevision = builtins.baseNameOf (toString catalogueSource);
     recordingPackage = pkgs.callPackage ./nix/wasm-build.nix {
@@ -147,6 +161,7 @@
       runtimeInputs = [ pkgs.nix pkgs.git pkgs.coreutils pkgs.diffutils pkgs.gnugrep
         gradle jdk nodejs binaryen pkgs.python312 pkgs.prefetch-npm-deps ];
       text = ''
+        export CG_MATRIX_SRC="${matrixSource}"
         export CG_WEB_SRC="${webSource}"
         export CG_BACKEND_SRC="${backendSource}"
         export WASM_TEMPLATE_SRC="${wasm-template.outPath}"
@@ -174,6 +189,8 @@
       catalogue-json = catalogueJson;
       web = composeCatalogue;
       web-conformance = webConformance;
+      matrix-candidate = matrixCandidate;
+      matrix-deps-update = matrixCandidate.mitmCache.updateScript;
       browser-smoke = browserSmoke;
       review-dates = reviewDates;
       update-locks = updateLocks;

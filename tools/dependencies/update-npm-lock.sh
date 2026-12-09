@@ -2,7 +2,7 @@
 # Explicit network-enabled maintenance; production builds use reviewed native Nix cache.
 set -euo pipefail
 repo="$(pwd)"
-kind="${1:?Specify reference or web}"
+kind="${1:?Specify reference, web or matrix}"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 mkdir "$work/src"
@@ -10,6 +10,11 @@ case "$kind" in
   reference)
     dest="$repo/nix/wasm-reference/npm"
     cp -R "$WASM_TEMPLATE_SRC/." "$work/src/"
+    ;;
+  matrix)
+    [[ "${CG_MATRIX_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || exit 2
+    dest="$repo/nix/compose-catalogue/npm"
+    cp -R "${CG_MATRIX_SRC:?Run through nix run .#update-locks}/." "$work/src/"
     ;;
   web)
     dest="$repo/nix/compose-catalogue/npm"
@@ -31,7 +36,7 @@ export npm_config_cache="$work/npm-cache"
 export npm_config_audit=false npm_config_fund=false npm_config_ignore_scripts=true npm_config_update_notifier=false
 unset CG_OFFLINE_NPM
 scope_args=()
-if [[ "$kind" == web ]]; then scope_args+=(-Pcg.scope=web); fi
+if [[ "$kind" == web || "$kind" == matrix ]]; then scope_args+=("-Pcg.scope=$kind"); fi
 gradle --no-daemon --no-configuration-cache --stacktrace "${scope_args[@]}" :kotlinWasmStorePackageLock
 test -s kotlin-js-store/wasm/package-lock.json
 NPM_FETCHER_VERSION=1 prefetch-npm-deps kotlin-js-store/wasm/package-lock.json | tee "$work/prefetch.log"

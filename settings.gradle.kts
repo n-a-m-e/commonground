@@ -27,7 +27,11 @@ dependencyResolutionManagement {
 }
 rootProject.name = "commonground"
 val scope = providers.gradleProperty("cg.scope").orElse("all").get()
-require(scope in setOf("all", "web", "backend")) { "Unknown cg.scope: $scope" }
+require(scope in setOf("all", "web", "backend", "matrix")) { "Unknown cg.scope: $scope" }
+if (scope == "matrix") {
+    include(":matrixProbe")
+    project(":matrixProbe").projectDir = file("tests/integration/matrix")
+} else {
 include(":core")
 if (scope != "backend") {
     include(":shared", ":webApp", ":sqlProbe")
@@ -36,3 +40,4 @@ if (scope != "backend") {
 }
 if (scope != "web") include(":server")
 if (scope == "backend") rootProject.buildFileName = "backend.gradle.kts"
+}

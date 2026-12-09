@@ -2,7 +2,7 @@
 # Network-enabled maintenance. Invoke via nix run .#update-locks.
 set -euo pipefail
 usage() {
-  echo "Usage: nix run .#update-locks -- [all|web|backend|reference] [--gradle-only]"
+  echo "Usage: nix run .#update-locks -- [all|web|backend|reference|matrix] [--gradle-only]"
   echo "       nix run .#update-locks -- --check-source"
   echo "Change explicit upstream pins in flake.nix and run nix flake lock before refreshing dependency locks."
 }
@@ -11,7 +11,7 @@ gradle_only=false
 check_only=false
 for arg in "$@"; do
     case "$arg" in
-        all|web|backend|reference) target="$arg" ;;
+        all|web|backend|reference|matrix) target="$arg" ;;
         --gradle-only) gradle_only=true ;;
         --check-source) check_only=true ;;
         -h|--help) usage; exit 0 ;;
@@ -22,6 +22,13 @@ done
 : "${CG_NPM_UPDATER:?Run through nix run .#update-locks}"
 repo="$(git rev-parse --show-toplevel)"
 cd "$repo"
+if [[ "$target" == matrix ]]; then
+    [[ "${CG_MATRIX_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || { echo "Matrix recording is candidate-only CI; it temporarily replaces web locks in a disposable checkout" >&2; exit 2; }
+    : "${CG_MATRIX_SRC:?Run through nix run .#update-locks}"
+    matrix_paths=(tests/integration/matrix gradle build.gradle.kts settings.gradle.kts gradle.properties)
+    test -z "$(git ls-files --others --exclude-standard -- "${matrix_paths[@]}")"
+    while IFS= read -r -d '' file; do cmp -- "$file" "$CG_MATRIX_SRC/$file"; done < <(git ls-files -z -- "${matrix_paths[@]}")
+fi
 # Nix Git flakes include tracked working-tree files, not untracked files.
 # Fail explicitly instead of silently omitting new dependency inputs.
 paths=(core shared webApp gradle build.gradle.kts settings.gradle.kts gradle.properties)
@@ -79,6 +86,9 @@ for kind in "${targets[@]}"; do
     if [[ "$kind" == reference ]]; then
         dir=nix/wasm-reference
         attr=wasm-reference-deps-update
+    elif [[ "$kind" == matrix ]]; then
+        dir=nix/compose-catalogue
+        attr=matrix-deps-update
     elif [[ "$kind" == backend ]]; then
         dir=nix/server
         attr=backend-deps-update

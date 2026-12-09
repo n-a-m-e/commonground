@@ -23,6 +23,7 @@ kotlin {
             implementation(libs.ktor.client.mock)
             implementation(libs.kotlinx.coroutines.core)
         }
+        jvmMain.dependencies { implementation(libs.ktor.client.okhttp) }
         commonTest.dependencies { implementation(kotlin("test")) }
     }
 }

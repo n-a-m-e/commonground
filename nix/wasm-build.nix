@@ -1,7 +1,7 @@
 # Native Nixpkgs Gradle and npm dependency caches. Production and test distributions stay separate.
 { lib, callPackage, fetchNpmDeps, fetchurl, gradle, jdk, python312, nodejs,
   binaryen, src, depsFile, lockDir, reference ? false,
-  conformance ? false, dependencyCache ? null }:
+  conformance ? false, matrix ? false, dependencyCache ? null }:
 let
   npmLock = lockDir + "/package-lock.json";
   npmCache = fetchNpmDeps {
@@ -17,14 +17,16 @@ let
   module = if reference then "reference" else "commonground";
   webTask = ":webApp:wasmJsBrowserDistribution";
   testTasks = ":core:jvmTest :sqlProbe:jvmTest :sqlProbe:wasmJsBrowserDistribution";
+  matrixTasks = ":matrixProbe:jvmTest :matrixProbe:wasmJsBrowserDistribution";
+  matrixDist = "tests/integration/matrix/build/dist/wasmJs/productionExecutable";
   recordingTasks = webTask + lib.optionalString (!reference) (" " + testTasks);
 in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
-  pname = if reference then "commonground-wasm-reference-npm" else if conformance then "commonground-web-conformance" else "commonground-compose-catalogue";
+  pname = if matrix then "commonground-matrix-candidate" else if reference then "commonground-wasm-reference-npm" else if conformance then "commonground-web-conformance" else "commonground-compose-catalogue";
   inherit src;
   nativeBuildInputs = [ gradle jdk python312 nodejs binaryen ];
   passthru = { inherit npmCache; };
-  gradleBuildTask = if conformance then testTasks else webTask;
-  gradleUpdateTask = recordingTasks;
+  gradleBuildTask = if matrix then matrixTasks else if conformance then testTasks else webTask;
+  gradleUpdateTask = if matrix then matrixTasks else recordingTasks;
   gradleFlags = [
     "--stacktrace" "--no-configuration-cache" "--no-build-cache"
     "--no-parallel" "--max-workers=2"
@@ -35,7 +37,7 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     "-Porg.gradle.java.installations.paths=${jdk.home}"
     "-Pkotlin.js.nodeJsToolchainMode=preinstalled"
     "-Pkotlin.js.nodeJsToolchainPreinstalledExecutable=${nodejs}/bin/node"
-  ] ++ lib.optional (!reference) "-Pcg.scope=web";
+  ] ++ lib.optional (!reference) (if matrix then "-Pcg.scope=matrix" else "-Pcg.scope=web");
   postPatch = lib.optionalString reference ''
     python3 ${./wasm-reference/web-only.py}
   '' + ''
@@ -75,9 +77,9 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     python3 "$TMPDIR/importmap-tests/test-canonical-importmap.py"
     # Kotlin emits import maps using an unspecified map iteration order.
     # Canonicalise only the parsed import mapping before assembling the output.
-    python3 ${../tools/build/canonical-importmap.py} ${if conformance then "shared/data/build/dist/wasmJs/productionExecutable" else dist}/importmap-loader.js
+    python3 ${../tools/build/canonical-importmap.py} ${if matrix then matrixDist else if conformance then "shared/data/build/dist/wasmJs/productionExecutable" else dist}/importmap-loader.js
     mkdir -p "$out"
-    ${lib.optionalString (!conformance) ''
+    ${lib.optionalString (!conformance && !matrix) ''
       test -s ${dist}/index.html
       test -s ${dist}/${module}.mjs
       test -s ${dist}/importmap-loader.js
@@ -109,6 +111,21 @@ PY
       cp ${../tools/build/sql-worker-LICENSE.txt} "$out/sql-probe/LICENSE-sqldelight.txt"
       printf '%s\n' 'SQLDelight 2.2.1 (Apache-2.0), commit fbfb075189298949e4e11a2559f272518903fe55; worker packaging adapted for local classic-script loading and relative Wasm URL.' > "$out/sql-probe/NOTICE-sqldelight.txt"
     ''}
+    ${lib.optionalString matrix ''
+      python3 - <<'PY'
+import xml.etree.ElementTree as ET
+from pathlib import Path
+base = Path("tests/integration/matrix/build/test-results/jvmTest")
+for name, count in (("MatrixProbeTest", 2), ("TorTransportTest", 2)):
+    suite = ET.parse(base / ("TEST-commonground.matrix." + name + ".xml")).getroot()
+    assert int(suite.attrib["tests"]) == count, (name, suite.attrib)
+    assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
+PY
+      test -s ${matrixDist}/matrixprobe.mjs
+      mkdir -p "$out/matrix-probe"
+      cp -r ${matrixDist}/. "$out/matrix-probe/"
+      printf '%s\\n' 'Matrix API and Tor proxy JVM candidate tests passed' > "$out/matrix-tests.txt"
+    '' }
     runHook postInstall
   '';
 } // lib.optionalAttrs (dependencyCache != null) { mitmCache = dependencyCache; })
