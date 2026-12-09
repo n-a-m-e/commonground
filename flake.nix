@@ -82,6 +82,29 @@
       depsFile = ./nix/compose-catalogue/deps.json;
       lockDir = ./nix/compose-catalogue/npm;
     };
+    # Disposable full-workspace lock candidate, using the same native recorder.
+    # No new approved lock or source format; both distribution closures remain separate.
+    workspaceSource = pkgs.lib.fileset.toSource {
+      root = ./.;
+      fileset = pkgs.lib.fileset.unions [
+        ./server ./core ./shared ./webApp ./gradle
+        ./build.gradle.kts ./settings.gradle.kts ./gradle.properties
+      ];
+    };
+    workspaceWeb = recordingPackage.override {
+      src = workspaceSource;
+      workspace = true;
+    };
+    workspaceConformance = workspaceWeb.override {
+      conformance = true;
+      dependencyCache = workspaceWeb.mitmCache;
+    };
+    workspaceBackend = backend.override {
+      src = workspaceSource;
+      depsFile = ./nix/compose-catalogue/deps.json;
+      scope = "all";
+      dependencyCache = workspaceWeb.mitmCache;
+    };
     webConformance = recordingPackage.override {
       conformance = true;
       dependencyCache = recordingPackage.mitmCache;
@@ -163,6 +186,7 @@
         gradle jdk nodejs binaryen pkgs.python312 pkgs.prefetch-npm-deps ];
       text = ''
         export CG_MATRIX_SRC="${matrixSource}"
+        export CG_WORKSPACE_SRC="${workspaceSource}"
         export CG_WEB_SRC="${webSource}"
         export CG_BACKEND_SRC="${backendSource}"
         export CG_WASM_TOOLS="${./tools/build/wasm-tools.gradle.kts}"
@@ -189,6 +213,10 @@
       web = recordingPackage;
       web-conformance = webConformance;
       matrix-candidate = matrixCandidate;
+      workspace-deps-update = workspaceWeb.mitmCache.updateScript;
+      workspace-web = workspaceWeb;
+      workspace-conformance = workspaceConformance;
+      workspace-backend = workspaceBackend;
       matrix-deps-update = matrixCandidate.mitmCache.updateScript;
       browser-smoke = browserSmoke;
       review-dates = reviewDates;

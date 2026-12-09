@@ -11,7 +11,7 @@ case "$gradle_only" in true|false) ;; *) exit 2;; esac
 web=(nix/compose-catalogue/deps.json nix/compose-catalogue/npm/package-lock.json nix/compose-catalogue/npm/cache.hash)
 backend=(nix/server/backend-deps.json)
 case "$target" in
-  matrix|web) locks=("${web[@]}");;
+  matrix|web|workspace) locks=("${web[@]}");;
   backend) locks=("${backend[@]}");;
   all) locks=("${web[@]}" "${backend[@]}");;
   *) exit 2;;

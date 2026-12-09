@@ -1,7 +1,7 @@
 # Native Nixpkgs Gradle and npm dependency caches. Production and test distributions stay separate.
 { lib, callPackage, fetchNpmDeps, fetchurl, gradle, jdk, python312, nodejs,
   binaryen, tor, src, depsFile, lockDir,
-  conformance ? false, matrix ? false, dependencyCache ? null, torNative ? null }:
+  conformance ? false, matrix ? false, dependencyCache ? null, torNative ? null, workspace ? false }:
 let
   npmLock = lockDir + "/package-lock.json";
   npmCache = fetchNpmDeps {
@@ -18,7 +18,7 @@ let
   testTasks = ":core:jvmTest :sqlProbe:jvmTest :sqlProbe:wasmJsBrowserDistribution";
   matrixTasks = ":matrixProbe:jvmTest :matrixProbe:wasmJsBrowserDistribution";
   matrixDist = "tests/integration/matrix/build/dist/wasmJs/productionExecutable";
-  recordingTasks = webTask + " " + testTasks;
+  recordingTasks = webTask + " " + testTasks + lib.optionalString workspace " :server:installDist :server:test";
 in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
   pname = if matrix then "commonground-matrix-candidate" else if conformance then "commonground-web-conformance" else "commonground-compose-catalogue";
   inherit src;
@@ -36,7 +36,7 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
     "-Porg.gradle.java.installations.paths=${jdk.home}"
     "-Pkotlin.js.nodeJsToolchainMode=preinstalled"
     "-Pkotlin.js.nodeJsToolchainPreinstalledExecutable=${nodejs}/bin/node"
-  ] ++ [ (if matrix then "-Pcg.scope=matrix" else "-Pcg.scope=web") ];
+  ] ++ [ (if matrix then "-Pcg.scope=matrix" else if workspace then "-Pcg.scope=all" else "-Pcg.scope=web") ];
   postPatch = ''
     cat ${../tools/build/wasm-tools.gradle.kts} >> build.gradle.kts
     printf '\n%s\n' 'kotlin.js.yarn=false' >> gradle.properties

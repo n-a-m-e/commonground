@@ -5,7 +5,7 @@ on:
       target:
         description: Dependency target
         type: choice
-        options: [all, web, backend]
+        options: [all, web, backend, workspace]
         default: all
       gradle_only:
         description: Refresh only Maven dependency recording
@@ -50,7 +50,7 @@ jobs:
           git add -N gradle/maintenance-untracked-test.txt
           nix run .#update-locks --no-update-lock-file -- --check-source
   record:
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[verify-relock]'))
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && (contains(github.event.head_commit.message, '[verify-relock]') || contains(github.event.head_commit.message, '[verify-workspace]')))
     needs: source-selection
     strategy:
       fail-fast: false
@@ -67,7 +67,8 @@ jobs:
           cache: read-only
       - name: Record candidate dependency locks
         env:
-          TARGET: ${{ inputs.target || 'web' }}
+          TARGET: ${{ inputs.target || (contains(github.event.head_commit.message, '[verify-workspace]') && 'workspace' || 'web') }}
+          CG_WORKSPACE_CANDIDATE: '1'
           GRADLE_ONLY: ${{ inputs.gradle_only || 'false' }}
           USE_BWRAP: '0'
         run: bash tools/dependencies/record-candidate.sh "$TARGET" candidate "$GRADLE_ONLY"
@@ -104,7 +105,23 @@ jobs:
           cmp candidate/flake.lock flake.lock
           cp -r candidate/nix/. nix/
           git diff --name-only HEAD
+      - name: Validate workspace candidate without changing approved builds
+        if: inputs.target == 'workspace' || contains(github.event.head_commit.message, '[verify-workspace]')
+        run: |
+          set -euo pipefail
+          for package in workspace-web workspace-conformance workspace-backend; do
+            nix build ".#$package" --no-update-lock-file --option sandbox true --print-build-logs --out-link "result-$package"
+            nix build ".#$package" --rebuild --no-link --no-update-lock-file --option sandbox true --print-build-logs
+            nix hash path "result-$package/"
+          done
+          mkdir -p workspace-site/features
+          cp -r result-workspace-web/. workspace-site/
+          nix build .#catalogue-json --no-update-lock-file --out-link result-catalogue-json
+          cp result-catalogue-json/catalogue.json workspace-site/features/
+          nix run .#browser-smoke --no-update-lock-file -- workspace-site
+          nix run .#browser-smoke --no-update-lock-file -- result-workspace-conformance --sql-probe
       - name: Validate candidate locks in native sandbox
+        if: inputs.target != 'workspace' && !contains(github.event.head_commit.message, '[verify-workspace]')
         run: |
           nix flake check --no-update-lock-file --option sandbox true --print-build-logs
           nix build .#backend --no-update-lock-file --option sandbox true --print-build-logs

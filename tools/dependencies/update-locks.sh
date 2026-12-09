@@ -2,7 +2,7 @@
 # Network-enabled maintenance. Invoke via nix run .#update-locks.
 set -euo pipefail
 usage() {
-  echo "Usage: nix run .#update-locks -- [all|web|backend|matrix] [--gradle-only]"
+  echo "Usage: nix run .#update-locks -- [all|web|backend|matrix|workspace] [--gradle-only]"
   echo "       nix run .#update-locks -- --check-source"
   echo "Change explicit upstream pins in flake.nix and run nix flake lock before refreshing dependency locks."
 }
@@ -11,7 +11,7 @@ gradle_only=false
 check_only=false
 for arg in "$@"; do
     case "$arg" in
-        all|web|backend|matrix) target="$arg" ;;
+        all|web|backend|matrix|workspace) target="$arg" ;;
         --gradle-only) gradle_only=true ;;
         --check-source) check_only=true ;;
         -h|--help) usage; exit 0 ;;
@@ -22,6 +22,13 @@ done
 : "${CG_NPM_UPDATER:?Run through nix run .#update-locks}"
 repo="$(git rev-parse --show-toplevel)"
 cd "$repo"
+if [[ "$target" == workspace ]]; then
+    [[ "${CG_WORKSPACE_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || exit 2
+    : "${CG_WORKSPACE_SRC:?Run through nix run .#update-locks}"
+    workspace_paths=(server core shared webApp gradle build.gradle.kts settings.gradle.kts gradle.properties)
+    test -z "$(git ls-files --others --exclude-standard -- "${workspace_paths[@]}")"
+    while IFS= read -r -d '' file; do cmp -- "$file" "$CG_WORKSPACE_SRC/$file"; done < <(git ls-files -z -- "${workspace_paths[@]}")
+fi
 if [[ "$target" == matrix ]]; then
     [[ "${CG_MATRIX_CANDIDATE:-}" == 1 && "${GITHUB_ACTIONS:-}" == true ]] || { echo "Matrix recording is candidate-only CI; it temporarily replaces web locks in a disposable checkout" >&2; exit 2; }
     : "${CG_MATRIX_SRC:?Run through nix run .#update-locks}"
@@ -86,6 +93,9 @@ for kind in "${targets[@]}"; do
     if [[ "$kind" == matrix ]]; then
         dir=nix/compose-catalogue
         attr=matrix-deps-update
+    elif [[ "$kind" == workspace ]]; then
+        dir=nix/compose-catalogue
+        attr=workspace-deps-update
     elif [[ "$kind" == backend ]]; then
         dir=nix/server
         attr=backend-deps-update
