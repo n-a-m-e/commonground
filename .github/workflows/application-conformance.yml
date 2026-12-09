@@ -5,12 +5,15 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/application-conformance.yml'
-      - 'nix/application-conformance.sh'
+      - 'tests/reproducibility/application.sh'
       - 'nix/wasm-build.nix'
       - 'nix/wasm-tools.gradle.kts'
       - 'nix/gradle-package.nix'
       - 'nix/compose-catalogue/deps.json'
       - 'nix/release-manifest.py'
+      - 'tests/reproducibility/**'
+      - 'nix/canonical-importmap.py'
+      - 'nix/test-canonical-importmap.py'
 permissions:
   contents: read
   actions: read
@@ -33,7 +36,7 @@ jobs:
       - name: Rebuild actual application from locked inputs
         env:
           PACKAGE: ${{ matrix.package }}
-        run: bash nix/application-conformance.sh build "$PACKAGE" "$RUNNER_TEMP/evidence"
+        run: bash tests/reproducibility/application.sh build "$PACKAGE" "$RUNNER_TEMP/evidence"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
@@ -64,7 +67,7 @@ jobs:
       - name: Rehash actual independent artifacts
         env:
           PACKAGE: ${{ matrix.package }}
-        run: bash nix/application-conformance.sh compare "$PACKAGE" evidence
+        run: bash tests/reproducibility/application.sh compare "$PACKAGE" evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ${{ matrix.package }}-verification
@@ -108,7 +111,7 @@ jobs:
       - name: Require real backend dependency rejection
         env:
           TEST_CASE: ${{ matrix.case }}
-        run: bash nix/application-conformance.sh negative "$TEST_CASE" "$RUNNER_TEMP/evidence" receipt/receipt.json
+        run: bash tests/reproducibility/application.sh negative "$TEST_CASE" "$RUNNER_TEMP/evidence" receipt/receipt.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
