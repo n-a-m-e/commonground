@@ -7,13 +7,13 @@ on:
       - '.github/workflows/application-conformance.yml'
       - 'tests/reproducibility/application.sh'
       - 'nix/wasm-build.nix'
-      - 'nix/wasm-tools.gradle.kts'
+      - 'tools/build/wasm-tools.gradle.kts'
       - 'nix/gradle-package.nix'
       - 'nix/compose-catalogue/deps.json'
       - 'nix/release-manifest.py'
       - 'tests/reproducibility/**'
-      - 'nix/canonical-importmap.py'
-      - 'nix/test-canonical-importmap.py'
+      - 'tools/build/canonical-importmap.py'
+      - 'tools/build/test-canonical-importmap.py'
 permissions:
   contents: read
   actions: read

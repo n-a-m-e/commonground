@@ -152,7 +152,7 @@
         export CG_BACKEND_SRC="${backendSource}"
         export WASM_TEMPLATE_SRC="${wasm-template.outPath}"
         export CG_REFERENCE_PATCH="${./nix/wasm-reference/web-only.py}"
-        export CG_WASM_TOOLS="${./nix/wasm-tools.gradle.kts}"
+        export CG_WASM_TOOLS="${./tools/build/wasm-tools.gradle.kts}"
         export CG_NPM_UPDATER="${./tools/dependencies/update-npm-lock.sh}"
         export NIX_SSL_CERT_FILE="''${NIX_SSL_CERT_FILE:-${pkgs.cacert}/etc/ssl/certs/ca-bundle.crt}"
         exec bash ${./tools/dependencies/update-locks.sh} "$@"

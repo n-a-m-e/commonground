@@ -54,10 +54,10 @@ jobs:
       - name: Check review dates outside cached derivations
         run: nix run .#review-dates --no-update-lock-file -- --as-of "$(TZ=Australia/Sydney date +%F)"
       - name: Materialize checked site
-        run: bash nix/ci-timed-build.sh site .#site result-site
+        run: bash tools/build/ci-timed-build.sh site .#site result-site
       - name: Measure same-runner warm build
         run: |
-          bash nix/ci-timed-build.sh warm-site .#site result-site-warm
+          bash tools/build/ci-timed-build.sh warm-site .#site result-site-warm
           test "$(readlink -f result-site)" = "$(readlink -f result-site-warm)"
       - name: Browser smoke test using Nix-provided Playwright and browsers
         run: |
