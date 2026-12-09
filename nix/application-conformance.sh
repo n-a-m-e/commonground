@@ -114,7 +114,10 @@ assert d["run"]==os.environ["GITHUB_RUN_ID"]
 assert d["commit"]==subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
 assert d["inputs"]==pathlib.Path(sys.argv[2]).read_text().splitlines()
 PY
-    build .#backend
+    # Realise the complete known-good locked cache before removing one entry.
+    # An unrelated Maven fetch outage is not evidence of rejection.
+    build .#backend.mitmCache 2>&1 | tee "$evidence/baseline-deps.log"
+    build .#backend 2>&1 | tee "$evidence/baseline-build.log"
     out=$(nix build .#backend --no-link --no-update-lock-file --print-out-paths)
     test "$(nix hash path --type sha256 "$out")" = "$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["nar_hash"])' "$receipt")"
     cp nix/server/backend-deps.json "$evidence/original.json"
