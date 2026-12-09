@@ -22,7 +22,30 @@ permissions:
   contents: read
   actions: read
 jobs:
+  dependencies:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+        with:
+          cache: ${{ github.ref == 'refs/heads/main' && 'write' || 'read-only' }}
+      - name: Prepare immutable caches once for independent runners
+        run: |
+          set -euo pipefail
+          bash tests/reproducibility/application.sh dependencies web "$RUNNER_TEMP/dependencies/web"
+          bash tests/reproducibility/application.sh dependencies backend "$RUNNER_TEMP/dependencies/backend"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: immutable-dependency-preparation
+          path: ${{ runner.temp }}/dependencies/
+          if-no-files-found: error
   build:
+    needs: dependencies
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     strategy:
@@ -93,6 +116,8 @@ jobs:
             evidence/builder-*/wasm-stages.txt
             evidence/builder-*/nar-hash.txt
             evidence/builder-*/output.tar
+            evidence/builder-*/site-nar-hash.txt
+            evidence/builder-*/site.tar
           if-no-files-found: warn
   negative:
     needs: compare

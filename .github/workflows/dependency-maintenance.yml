@@ -49,9 +49,13 @@ jobs:
           grep -F 'Untracked build inputs' source-check.log
           git add -N gradle/maintenance-untracked-test.txt
           nix run .#update-locks --no-update-lock-file -- --check-source
-  refresh:
-    if: github.event_name == 'workflow_dispatch'
+  record:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[verify-relock]'))
     needs: source-selection
+    strategy:
+      fail-fast: false
+      matrix:
+        recorder: [a, b]
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -63,10 +67,43 @@ jobs:
           cache: read-only
       - name: Record candidate dependency locks
         env:
-          TARGET: ${{ inputs.target }}
-          GRADLE_ONLY: ${{ inputs.gradle_only }}
+          TARGET: ${{ inputs.target || 'web' }}
+          GRADLE_ONLY: ${{ inputs.gradle_only || 'false' }}
           USE_BWRAP: '0'
         run: bash tools/dependencies/record-candidate.sh "$TARGET" candidate "$GRADLE_ONLY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: recorded-locks-${{ matrix.recorder }}
+          path: candidate/
+          if-no-files-found: error
+  refresh:
+    needs: record
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-nix
+        with:
+          cache: read-only
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: recorded-locks-a
+          path: candidate
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: recorded-locks-b
+          path: candidate-b
+      - name: Compare independent recordings before sandbox validation
+        run: |
+          set -euo pipefail
+          test "$(cat candidate/commit.txt)" = "$(git rev-parse HEAD)"
+          diff -r candidate candidate-b
+          (cd candidate; sha256sum -c candidate-sha256.txt)
+          cmp candidate/flake.lock flake.lock
+          cp -r candidate/nix/. nix/
+          git diff --name-only HEAD
       - name: Validate candidate locks in native sandbox
         run: |
           nix flake check --no-update-lock-file --option sandbox true --print-build-logs

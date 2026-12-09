@@ -34,6 +34,15 @@ prepare_dependencies() {
   done
 }
 case "$mode" in
+  dependencies)
+    # Populate only reviewed immutable dependency caches. This cannot build an
+    # application output or issue an independent verification receipt.
+    case "$target" in web|backend) ;; *) exit 2;; esac
+    hash_inputs > "$evidence/inputs.txt"
+    prepare_dependencies "$target"
+    sha256sum -c "$evidence/inputs.txt"
+    git diff --exit-code HEAD
+    ;;
   build)
     case "$target" in web|web-conformance|backend) ;; *) exit 2;; esac
     hash_inputs > "$evidence/inputs.txt"
