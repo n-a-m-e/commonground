@@ -6,7 +6,7 @@
 :status: Agreed
 :delivery: Planned
 :summary: Communicate privately using appropriate end-to-end encryption.
-:approach: Internal Matrix communication; encryption and policy coverage must be validated.
+:approach: Internal Matrix text and structured external encrypted-file references; no Matrix media bytes. Encryption and policy coverage must be validated.
 :goals: G_PRIVACY, G_COMMS
 :uses: C_MATRIX, C_CRYPTO, C_PERMISSION
 :compared_with: CMP_SIGNAL, CMP_MATRIX
@@ -16,7 +16,7 @@
 
 **Purpose.** Communicate privately using appropriate end-to-end encryption.
 
-**Technical approach.** Internal Matrix communication; encryption and policy coverage must be validated.
+**Technical approach.** Internal Matrix text and structured external encrypted-file references; no Matrix media bytes. Encryption and policy coverage must be validated.
 
 **Comparison.** Related reference records identify possible alternatives; precise equivalence and differences require review. 
 

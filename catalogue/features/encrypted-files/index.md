@@ -6,7 +6,7 @@
 :status: Agreed
 :delivery: Planned
 :summary: Keep protected file contents unreadable to the runtime operator.
-:approach: Devices encrypt and decrypt; server stores ciphertext; operational metadata can remain visible.
+:approach: Devices encrypt and decrypt; interchangeable external storage holds ciphertext. End-to-end encrypted Matrix text carries references and authorised key material, not media bytes. Operational metadata can remain visible.
 :goals: G_PRIVACY, G_OWNERSHIP
 :uses: C_CRYPTO, C_STORAGE
 :compared_with: CMP_APPLE, CMP_PROTON
@@ -16,7 +16,7 @@
 
 **Purpose.** Keep protected file contents unreadable to the runtime operator.
 
-**Technical approach.** Devices encrypt and decrypt; server stores ciphertext; operational metadata can remain visible.
+**Technical approach.** Devices encrypt and decrypt; interchangeable external storage holds ciphertext. End-to-end encrypted Matrix text carries references and authorised key material, not media bytes. Operational metadata can remain visible.
 
 **Comparison.** Related reference records identify possible alternatives; precise equivalence and differences require review. 
 
