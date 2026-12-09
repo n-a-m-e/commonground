@@ -43,6 +43,11 @@ case "$mode" in
       backend) task=':server:compileKotlin';;
     esac
     grep -F "> Task $task" "$evidence/rebuild.log" | grep -vE 'UP-TO-DATE|SKIPPED|FROM-CACHE|NO-SOURCE'
+    if [[ "$target" != backend ]]; then
+      sed -n 's/^.*CG-WASM-STAGE /CG-WASM-STAGE /p' "$evidence/rebuild.log" | LC_ALL=C sort > "$evidence/wasm-stages.txt"
+      grep -E 'CG-WASM-STAGE .*:compileProductionExecutableKotlinWasmJs ' "$evidence/wasm-stages.txt"
+      grep -E 'CG-WASM-STAGE .*:compileProductionExecutableKotlinWasmJsOptimize ' "$evidence/wasm-stages.txt"
+    fi
     out=$(nix build ".#$target" --no-link --no-update-lock-file --print-out-paths)
     nix hash path --type sha256 "$out" > "$evidence/nar-hash.txt"
     (cd "$out"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) > "$evidence/files.txt"
@@ -67,19 +72,32 @@ PY
       (cd "$d/output"; sha256sum -c ../files.txt)
       (cd "$d/output"; find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) | cmp - "$d/files.txt"
     done
+    if [[ "$target" != backend ]]; then
+      diff -u "$evidence/builder-a/wasm-stages.txt" "$evidence/builder-b/wasm-stages.txt" > "$evidence/stage-diff.txt" || true
+    fi
     if ! cmp "$evidence/builder-a/nar-hash.txt" "$evidence/builder-b/nar-hash.txt" || ! cmp "$evidence/builder-a/files.txt" "$evidence/builder-b/files.txt"; then
       diff -u "$evidence/builder-a/files.txt" "$evidence/builder-b/files.txt" > "$evidence/file-diff.txt" || true
       nix shell github:NixOS/nixpkgs/300bae71132bafa9129482de1f63f66e7dd22543#diffoscope --command diffoscope --text "$evidence/cross-builder-diff.txt" --max-report-size 10000000 "$evidence/builder-a/output" "$evidence/builder-b/output" || true
       exit 1
     fi
     python3 - "$target" "$evidence" <<'PY'
-import json, os, pathlib, subprocess, sys
+import hashlib, json, os, pathlib, subprocess, sys
 target, directory = sys.argv[1:]
 p=pathlib.Path(directory)
+manifest = {
+    "schema": 1, "package": target, "architecture": "x86_64-linux",
+    "commit": subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
+    "nar_hash": (p/"builder-a/nar-hash.txt").read_text().strip(),
+    "inputs": (p/"builder-a/inputs.txt").read_text().splitlines(),
+    "files": (p/"builder-a/files.txt").read_text().splitlines(),
+}
+manifest_bytes = (json.dumps(manifest, sort_keys=True, separators=(",", ":"))+"\n").encode()
+(p/"candidate-manifest.json").write_bytes(manifest_bytes)
 (p/"receipt.json").write_text(json.dumps({
     "package": target, "commit": subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip(),
     "run": os.environ["GITHUB_RUN_ID"], "nar_hash": (p/"builder-a/nar-hash.txt").read_text().strip(),
     "inputs": (p/"builder-a/inputs.txt").read_text().splitlines(),
+    "candidate_manifest_sha256": hashlib.sha256(manifest_bytes).hexdigest(),
     "result": "pass", "release_authorized": False
 },indent=2)+"\n")
 PY
