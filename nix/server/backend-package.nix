@@ -23,12 +23,9 @@
     mkdir -p "$HOME"
   '';
   postCheck = ''
-    python3 - <<'PY'
-    import xml.etree.ElementTree as ET
-    s = ET.parse("server/build/test-results/test/TEST-commonground.server.ServerTest.xml").getroot()
-    assert int(s.attrib["tests"]) == 2
-    assert all(int(s.attrib.get(k, 0)) == 0 for k in ("failures", "errors", "skipped"))
-    PY
+    python3 ${../../tools/build/check-junit.py} server/build/test-results/test \
+      commonground.server.ServerTest#healthAndReadiness \
+      commonground.server.ServerTest#dependencyFailure
   '';
   installPhase = ''
     runHook preInstall

@@ -92,38 +92,34 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
       test ! -e "$out/sqlprobe.mjs"
     ''}
     ${lib.optionalString conformance ''
-      python3 - <<'PY'
-import xml.etree.ElementTree as ET
-from pathlib import Path
-for name in ("commonground.catalogue.CatalogueModelTest", "commonground.model.ConnectedScenarioTest"):
-    suite = ET.parse(Path("core/build/test-results/jvmTest") / ("TEST-" + name + ".xml")).getroot()
-    assert int(suite.attrib["tests"]) == 4, (name, suite.attrib)
-    assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
-print("Actual CommonGround core: 8 tests executed, no failures/errors/skips")
-suite = ET.parse("shared/data/build/test-results/jvmTest/TEST-commonground.probe.db.DatabaseTest.xml").getroot()
-assert int(suite.attrib["tests"]) == 3, suite.attrib
-assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
-print("SQLDelight JVM: 3 database tests passed")
-PY
+      python3 ${../tools/build/check-junit.py} core/build/test-results/jvmTest \
+        commonground.catalogue.CatalogueModelTest \
+        commonground.model.ConnectedScenarioTest#bothMembershipsRequiredBeforeRequest \
+        commonground.model.ConnectedScenarioTest#bothApprovalsRequiredBeforeMessaging \
+        commonground.model.ConnectedScenarioTest#declineIsTerminalInTheExistingSimulation \
+        commonground.model.ConnectedScenarioTest#revocationPreventsNewMessagesWithoutErasingExistingHistory
+      python3 ${../tools/build/check-junit.py} shared/data/build/test-results/jvmTest \
+        commonground.probe.db.DatabaseTest#generatedQueriesAndTransactionRollback \
+        commonground.probe.db.DatabaseTest#persistsAfterReopening \
+        commonground.probe.db.DatabaseTest#migratesVersionOneDatabaseAndPreservesData
       test -s shared/data/build/dist/wasmJs/productionExecutable/sqlprobe.mjs
       mkdir -p "$out/sql-probe"
       cp -r shared/data/build/dist/wasmJs/productionExecutable/. "$out/sql-probe/"
-      printf '%s\n' '8 actual CommonGround core tests passed' > "$out/core-tests.txt"
-      printf '%s\n' '3 SQLDelight JVM database tests passed' > "$out/sql-jvm-tests.txt"
+      printf '%s\n' 'Actual CommonGround core tests passed' > "$out/core-tests.txt"
+      printf '%s\n' 'SQLDelight JVM database tests passed' > "$out/sql-jvm-tests.txt"
       python3 ${../tools/build/prepare-sql-worker.py} ${sqlWorker} build/wasm/node_modules "$out/sql-probe"
       cp ${../tools/build/sql-worker-LICENSE.txt} "$out/sql-probe/LICENSE-sqldelight.txt"
       printf '%s\n' 'SQLDelight 2.2.1 (Apache-2.0), commit fbfb075189298949e4e11a2559f272518903fe55; worker packaging adapted for local classic-script loading and relative Wasm URL.' > "$out/sql-probe/NOTICE-sqldelight.txt"
     ''}
     ${lib.optionalString matrix ''
-      python3 - <<'PY'
-import xml.etree.ElementTree as ET
-from pathlib import Path
-base = Path("tests/integration/matrix/build/test-results/jvmTest")
-for name, count in (("MatrixProbeTest", 2), ("TorTransportTest", 4), ("UpstreamTorEngineTest", 2)):
-    suite = ET.parse(base / ("TEST-commonground.matrix." + name + ".xml")).getroot()
-    assert int(suite.attrib["tests"]) == count, (name, suite.attrib)
-    assert all(int(suite.attrib.get(k, "0")) == 0 for k in ("failures", "errors", "skipped")), suite.attrib
-PY
+      python3 ${../tools/build/check-junit.py} tests/integration/matrix/build/test-results/jvmTest \
+        commonground.matrix.MatrixProbeTest \
+        commonground.matrix.TorTransportTest#unavailableProxyNeverConnectsDirectly \
+        commonground.matrix.TorTransportTest#hostnameSentToSocksAndRejectionPropagates \
+        commonground.matrix.TorTransportTest#matrixResponseTravelsThroughSocksFixture \
+        commonground.matrix.TorTransportTest#realTorWithDisabledNetworkNeverFallsBack \
+        commonground.matrix.UpstreamTorEngineTest#upstreamLoaderUsesRebuiltNativeLibrary \
+        commonground.matrix.UpstreamTorEngineTest#closedTorNeverFallsBack
       test -s ${matrixDist}/matrixprobe.mjs
       test -s ${matrixDist}/matrixprobe.wasm
       mkdir -p "$out/matrix-probe"
