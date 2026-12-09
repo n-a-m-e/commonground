@@ -5,15 +5,20 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/application-conformance.yml'
-      - 'tests/reproducibility/application.sh'
-      - 'nix/wasm-build.nix'
-      - 'tools/build/wasm-tools.gradle.kts'
-      - 'nix/gradle-package.nix'
-      - 'nix/compose-catalogue/deps.json'
-      - 'nix/release-manifest.py'
-      - 'tests/reproducibility/**'
-      - 'tools/build/canonical-importmap.py'
-      - 'tools/build/test-canonical-importmap.py'
+      - '.github/actions/setup-nix/**'
+      - 'flake.nix'
+      - 'flake.lock'
+      - '*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/**'
+      - 'nix/**'
+      - 'tools/build/**'
+      - 'core/**'
+      - 'shared/**'
+      - 'webApp/**'
+      - 'server/**'
+      - 'sqlProbe/**'
+      - 'tests/**'
 permissions:
   contents: read
   actions: read
