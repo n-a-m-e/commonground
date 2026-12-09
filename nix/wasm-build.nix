@@ -12,6 +12,12 @@ let
     url = "https://raw.githubusercontent.com/sqldelight/sqldelight/fbfb075189298949e4e11a2559f272518903fe55/drivers/web-worker-driver/sqljs/sqljs.worker.js";
     hash = "sha256-F8Ucdb6z3x8JXaaLyDajMShybNqgjglpc8ScyYH1fhc=";
   };
+  # Share the exact upstream worker, adaptation and attribution in both distributions.
+  installSqlWorker = destination: ''
+    python3 ${../tools/build/prepare-sql-worker.py} ${sqlWorker} build/wasm/node_modules "${destination}"
+    cp ${../tools/build/sql-worker-LICENSE.txt} "${destination}/LICENSE-sqldelight.txt"
+    printf '%s\n' 'SQLDelight 2.2.1 (Apache-2.0), commit fbfb075189298949e4e11a2559f272518903fe55; worker packaging adapted for local classic-script loading and relative Wasm URL.' > "${destination}/NOTICE-sqldelight.txt"
+  '';
   dist = "webApp/build/dist/wasmJs/productionExecutable";
   webTask = ":webApp:wasmJsBrowserDistribution";
   testTasks = ":core:jvmTest :sqlProbe:jvmTest :sqlProbe:wasmJsBrowserDistribution";
@@ -79,9 +85,7 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
       test -s ${dist}/importmap-loader.js
       find ${dist} -type f -name '*.wasm' -print -quit | grep -q .
       cp -r ${dist}/. "$out/"
-      python3 ${../tools/build/prepare-sql-worker.py} ${sqlWorker} build/wasm/node_modules "$out"
-      cp ${../tools/build/sql-worker-LICENSE.txt} "$out/LICENSE-sqldelight.txt"
-      printf '%s\\n' 'SQLDelight 2.2.1 (Apache-2.0); worker adapted for classic-script loading and relative Wasm URL.' > "$out/NOTICE-sqldelight.txt"
+      ${installSqlWorker "$out"}
       test ! -e "$out/sql-probe"
       test ! -e "$out/sqlprobe.mjs"
     ''}
@@ -101,9 +105,7 @@ in (callPackage ./gradle-package.nix {}) depsFile (finalAttrs: {
       cp -r shared/data/build/dist/wasmJs/productionExecutable/. "$out/sql-probe/"
       printf '%s\n' 'Actual CommonGround core tests passed' > "$out/core-tests.txt"
       printf '%s\n' 'SQLDelight JVM database tests passed' > "$out/sql-jvm-tests.txt"
-      python3 ${../tools/build/prepare-sql-worker.py} ${sqlWorker} build/wasm/node_modules "$out/sql-probe"
-      cp ${../tools/build/sql-worker-LICENSE.txt} "$out/sql-probe/LICENSE-sqldelight.txt"
-      printf '%s\n' 'SQLDelight 2.2.1 (Apache-2.0), commit fbfb075189298949e4e11a2559f272518903fe55; worker packaging adapted for local classic-script loading and relative Wasm URL.' > "$out/sql-probe/NOTICE-sqldelight.txt"
+      ${installSqlWorker "$out/sql-probe"}
     ''}
     runHook postInstall
   '';
