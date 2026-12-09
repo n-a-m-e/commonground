@@ -36,17 +36,7 @@ permissions:
   contents: read
 jobs:
   integration:
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: nixos-vm
-            target: server-integration
-            artifact: server-integration-output
-          - name: kotlin-backend
-            target: backend-integration
-            artifact: backend-integration-output
+    name: Full native server
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     steps:
@@ -57,23 +47,19 @@ jobs:
         with:
           kvm: 'true'
       - name: Build and test native server
-        env:
-          TARGET: ${{ matrix.target }}
         run: |
-          set -o pipefail
+          set -euo pipefail
           mkdir -p evidence
           # Only retry immutable cache preparation on explicit upstream HTTP 429,
           # using the existing conformance helper. Never retry VM assertions.
-          if [[ "$TARGET" == backend-integration ]]; then
-            bash tests/reproducibility/application.sh dependencies backend evidence/dependencies
-          fi
-          nix build ".#$TARGET" --no-update-lock-file --option sandbox true --print-build-logs --out-link result-vm 2>&1 | tee evidence/vm.log
+          bash tests/reproducibility/application.sh dependencies backend evidence/dependencies
+          nix build .#server-integration --no-update-lock-file --option sandbox true --print-build-logs --out-link result-vm 2>&1 | tee evidence/vm.log
           git diff --exit-code HEAD
           printf 'commit=%s\nresult=%s\n' "$(git rev-parse HEAD)" "$(readlink -f result-vm)" > evidence/receipt.txt
       - name: Upload test evidence
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.artifact }}
+          name: server-integration-output
           path: evidence/
           if-no-files-found: error

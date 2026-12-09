@@ -7,7 +7,7 @@ Nixpkgs supplies the pinned Gradle/JDK/Node/Binaryen toolchain, native gradle.fe
 - `nix flake check --no-update-lock-file --option sandbox true`: ordinary checks.
 - `nix build .#web`, `nix build .#site`, `nix build .#documentation`: application and public catalogue.
 - `nix build .#web-conformance`, `nix build .#backend`, `nix build .#tor-native`: actual test and native packages.
-- `nix build .#server-integration`, `nix build .#backend-integration`: disposable native NixOS VMs (KVM).
+- `nix build .#server-integration`, `nix build .#server-integration`: disposable native NixOS VMs (KVM).
 - `nix run .#browser-smoke -- result`: real browser smoke against assembled site.
 - `nix run .#update-locks -- [all] [--gradle-only]`: explicit network-enabled maintenance, not compilation. Review candidate locks before adoption. Matrix candidates use isolated CI only.
 - `nix run .#review-dates -- --as-of YYYY-MM-DD`: time-dependent review check.

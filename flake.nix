@@ -163,9 +163,8 @@
       default = site;
       inherit backend;
       tor-native = torNative;
-      backend-integration = pkgs.testers.runNixOSTest (import ./tests/integration/integration.nix { inherit (pkgs) lib; inherit backend; });
-      # Explicit VM target: separate from static Pages checks.
-      server-integration = pkgs.testers.runNixOSTest (import ./tests/integration/integration.nix { inherit (pkgs) lib; });
+      # One full VM test, separate from static Pages checks.
+      server-integration = pkgs.testers.runNixOSTest (import ./tests/integration/integration.nix { inherit backend; });
       inherit site documentation;
       catalogue-json = catalogueJson;
       web = recordingPackage;

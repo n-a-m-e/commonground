@@ -1,13 +1,13 @@
-{ lib, backend ? null }:
+{ backend }:
 {
-  name = if backend == null then "commonground-server-integration" else "commonground-full-server-integration";
+  name = "commonground-full-server-integration";
   nodes = {
     server = { pkgs, ... }: {
-      imports = [ ../../nix/server/default.nix ] ++ lib.optional (backend != null) ../../nix/server/backend-service.nix;
-      commonground = { server.matrixServerName = "commonground.test"; }
-        // lib.optionalAttrs (backend != null) { backend.package = backend; };
+      imports = [ ../../nix/server/default.nix ../../nix/server/backend-service.nix ];
+      commonground.server.matrixServerName = "commonground.test";
+      commonground.backend.package = backend;
       system.stateVersion = "26.05";
-      virtualisation.memorySize = if backend == null then 2048 else 3072;
+      virtualisation.memorySize = 3072;
       virtualisation.cores = 2;
       environment.systemPackages = [ pkgs.curl pkgs.python3 ];
       environment.etc."commonground-matrix-test.py".source = ./matrix-test.py;
@@ -30,10 +30,8 @@
     server.wait_for_unit("matrix-synapse.service")
     server.wait_until_succeeds("curl --fail http://127.0.0.1:8008/_matrix/client/versions")
     observer.wait_for_unit("network.target")
-    ${lib.optionalString (backend != null) ''
     server.wait_for_unit("commonground-backend.service")
     server.wait_until_succeeds("curl --fail http://127.0.0.1:8080/ready | grep -Fx ready")
-    ''}
 
     with subtest("separate peer-authenticated databases"):
         server.succeed("runuser -u commonground -- psql -v ON_ERROR_STOP=1 -d commonground -c 'SELECT 1'")
@@ -60,7 +58,6 @@
         server.succeed("runuser -u commonground -- psql -v ON_ERROR_STOP=1 -d commonground -c 'SELECT 1'")
         server.fail("runuser -u matrix-synapse -- psql -d commonground -c 'SELECT 1'")
         server.fail("runuser -u commonground -- psql -d matrix-synapse -c 'SELECT 1'")
-    ${lib.optionalString (backend != null) ''
     with subtest("backend health, readiness, network isolation and recovery"):
         server.wait_for_unit("commonground-backend.service")
         server.wait_until_succeeds("curl --fail http://127.0.0.1:8080/health | grep -Fx ok")
@@ -74,6 +71,5 @@
         server.succeed("curl --fail http://127.0.0.1:8080/health | grep -Fx ok")
         server.succeed("systemctl start matrix-synapse.service")
         server.wait_until_succeeds("curl --fail http://127.0.0.1:8080/ready | grep -Fx ready")
-    ''}
   '';
 }
