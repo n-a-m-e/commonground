@@ -36,6 +36,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup-nix
+      - name: Check shell syntax before dependency recording
+        run: |
+          set -euo pipefail
+          for script in tools/dependencies/*.sh tests/reproducibility/*.sh; do bash -n "$script"; done
       - name: Verify maintenance sees tracked uncommitted edits and rejects untracked inputs
         run: |
           nix run .#update-locks --no-update-lock-file -- --help
