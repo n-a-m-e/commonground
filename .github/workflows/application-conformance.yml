@@ -18,6 +18,10 @@ on:
       - 'webApp/**'
       - 'server/**'
       - 'tests/**'
+concurrency:
+  group: runner-budget-application-conformance
+  cancel-in-progress: false
+  queue: max
 permissions:
   contents: read
   actions: read
@@ -51,6 +55,7 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
+      max-parallel: 8
       matrix:
         package: [web, web-conformance, backend, tor-native]
         builder: [a, b]
@@ -77,6 +82,7 @@ jobs:
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         package: [web, web-conformance, backend, tor-native]
     steps:
@@ -127,6 +133,7 @@ jobs:
     timeout-minutes: 90
     strategy:
       fail-fast: false
+      max-parallel: 4
       matrix:
         package: [backend, web]
         case: [missing, tampered]

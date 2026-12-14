@@ -32,6 +32,10 @@ on:
       - '.github/workflows/server-integration.yml'
       - '.github/actions/setup-nix/**'
   workflow_dispatch:
+concurrency:
+  group: runner-budget-server-integration
+  cancel-in-progress: false
+  queue: max
 permissions:
   contents: read
 jobs:

@@ -33,6 +33,10 @@ on:
       - 'tools/build/**'
       - '.github/actions/setup-nix/**'
       - '.github/workflows/dependency-maintenance.yml'
+concurrency:
+  group: runner-budget-dependency-maintenance
+  cancel-in-progress: false
+  queue: max
 permissions:
   contents: read
   actions: read
@@ -67,6 +71,7 @@ jobs:
     needs: source-selection
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         recorder: [a, b]
     runs-on: ubuntu-24.04

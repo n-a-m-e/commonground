@@ -16,8 +16,9 @@ on:
       - '.github/workflows/matrix-compatibility.yml'
       - '.github/actions/setup-nix/**'
 concurrency:
-  group: matrix-candidate-${{ github.sha }}
-  cancel-in-progress: true
+  group: runner-budget-matrix-compatibility
+  cancel-in-progress: false
+  queue: max
 permissions:
   contents: read
   actions: read

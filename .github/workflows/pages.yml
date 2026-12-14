@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: runner-budget-pages
+  cancel-in-progress: false
+  queue: max
 permissions:
   contents: read
 jobs:

@@ -3,6 +3,10 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+concurrency:
+  group: runner-budget-repository-structure
+  cancel-in-progress: false
+  queue: max
 permissions:
   contents: read
 jobs:
